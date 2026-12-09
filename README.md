@@ -5,7 +5,7 @@
 ![Platform](https://img.shields.io/badge/Android-7.0%2B%20(API%2024)-3DDC84)
 ![No Internet](https://img.shields.io/badge/INTERNET-permission%20not%20declared-critical)
 ![License](https://img.shields.io/badge/license-MIT-blue)
-![Size](https://img.shields.io/badge/APK-8.7%20MB%20(arm64)-lightgrey)
+![Size](https://img.shields.io/badge/APK-8.5%20MB%20(arm64)-lightgrey)
 
 English | [中文说明](README.zh-CN.md)
 
@@ -21,12 +21,12 @@ Everything runs on the device, using an **ffmpeg static binary shipped inside th
 |---|---|
 | App name | 声影工坊 |
 | Package | `com.mediakit.app` |
-| Version | 1.1.0 (versionCode 6) |
+| Version | 1.2.0 (versionCode 7) |
 | Min / target SDK | 24 (Android 7.0) / 34 (Android 14) |
 | Language & deps | Kotlin, stock Android widgets only — the runtime `dependencies {}` is empty (junit is test-only), not even androidx |
 | Engine | ffmpeg 3.3.2 static build (libx264 / libmp3lame / libfdk-aac / libopus / libvorbis) |
 | Network permission | **none** |
-| APK size | 8.7 MB (arm64) / 33.7 MB (4 ABIs) |
+| APK size | 8.5 MB (arm64) |
 
 ---
 
@@ -111,12 +111,13 @@ Grab the APK from [Releases](https://github.com/timo516/android-video-audio-extr
 
 | File | ABI | Size | Who it's for |
 |---|---|---|---|
-| `shengying-gongfang-1.1.0-arm64.apk` | arm64-v8a | 8.7 MB | Almost every phone from the last few years — **pick this one** |
-| `shengying-gongfang-1.1.0-full.apk` | arm64-v8a / armeabi-v7a / x86 / x86_64 | 33.7 MB | 32-bit devices, emulators, or if you're unsure |
+| `shengying-gongfang-1.2.0-arm64.apk` | arm64-v8a | 8.5 MB | Almost every phone from the last few years — **pick this one** |
+| `shengying-gongfang-1.1.0-arm64.apk` | arm64-v8a | 8.7 MB | Previous version, kept for rollback |
+| `shengying-gongfang-1.1.0-full.apk` | arm64-v8a / armeabi-v7a / x86 / x86_64 | 33.7 MB | 32-bit devices or emulators (1.1.0 only — 1.2.0 ships arm64 only) |
 
 Android will ask you to allow "install from unknown sources"; this app is not on any store.
 
-> **Signing:** since 1.0.3 the app uses a real release key (RSA 4096, valid until 2056). It is **not compatible** with the debug signature used in 1.0.0–1.0.2: if you have an older build installed, uninstall it first, otherwise the install fails with "App not installed / signature mismatch". Every version after this one installs over the top; 1.1.0 keeps the same certificate.
+> **Signing:** since 1.0.3 the app uses a real release key (RSA 4096, valid until 2056). It is **not compatible** with the debug signature used in 1.0.0–1.0.2: if you have an older build installed, uninstall it first, otherwise the install fails with "App not installed / signature mismatch". Every version after this one installs over the top; 1.1.0 and 1.2.0 keep the same certificate.
 
 ### Verify the download
 
@@ -134,13 +135,13 @@ EF:4C:A4:77:06:01:7A:BE:4A:19:2C:11:52:7B:0C:7D:6C:B9:A2:B8:D6:70:A1:87:66:67:D2
 Verify it yourself, with the Android SDK:
 
 ```bash
-apksigner verify --print-certs shengying-gongfang-1.1.0-arm64.apk
+apksigner verify --print-certs shengying-gongfang-1.2.0-arm64.apk
 ```
 
 or with nothing but a JDK:
 
 ```bash
-keytool -printcert -jarfile shengying-gongfang-1.1.0-arm64.apk
+keytool -printcert -jarfile shengying-gongfang-1.2.0-arm64.apk
 ```
 
 The output must contain the fingerprint above. If it doesn't, the file is not my build — do not install it.
@@ -149,6 +150,7 @@ The output must contain the fingerprint above. If it doesn't, the file is not my
 
 | File | SHA-256 |
 |---|---|
+| `shengying-gongfang-1.2.0-arm64.apk` | `9c9fed5d1e843e495c14625e6e959ee66758a8b9c62a8f25afe97c4d530f96cb` |
 | `shengying-gongfang-1.1.0-arm64.apk` | `e2b8a895ea628aa85c7a23bbcec9b7817099a8cc05489bf476b7b7061bfcfb52` |
 | `shengying-gongfang-1.1.0-full.apk` | `3bdaae2380f394632abc783f65031c34569e848ce4e5e3a5f6d076b6684aa808` |
 

@@ -48,6 +48,9 @@ class AudioEditorActivity : BaseActivity() {
     /** 已标记删除的区间（毫秒），升序且已合并 */
     private val deleted = ArrayList<LongRange>()
 
+    /** 删除标记的完整历史：每次修改前压一份快照，撤销/重做都是恢复整份状态 */
+    private val history = EditHistory()
+
     private var previewing = false
     private var previewStartMs = 0L
     private var previewEndMs = 0L
@@ -202,7 +205,8 @@ class AudioEditorActivity : BaseActivity() {
         col.addView(delView, matchWrap())
 
         val row4 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row4.addView(actionButton("撤销上一次") { undoDelete() }, weight())
+        row4.addView(actionButton("撤销") { undoDelete() }, weight())
+        row4.addView(actionButton("重做") { redoDelete() }, weight())
         row4.addView(actionButton("清空标记") { clearDelete() }, weight())
         col.addView(row4, matchWrap(top = 6))
 
@@ -281,12 +285,23 @@ class AudioEditorActivity : BaseActivity() {
         // 大素材导入要「复制 + 抽音轨 + 算波形」，按长任务提醒
         val longTask = LongTask.isLongBytes(sizeOf(u))
         busy = true
+        // 换素材前先放开旧的播放器，否则旧音频文件一直被占着、
+        // clearWorkFiles 删不掉它（缓存目录会慢慢堆）
+        releasePlayer()
         setActionsEnabled(false)
         showProgress(true)
         setProgress(0f, "读取文件…")
         if (longTask) {
-            LongTask.start(this, "导入素材")
-            statusView.text = "准备中…（长任务，切后台也不会中断）"
+            statusView.text = "准备中…（长任务，正在开启后台保护…）"
+            LongTask.start(this, "导入素材") { ok, _ ->
+                if (uiAlive()) {
+                    statusView.text = if (ok) {
+                        "准备中…（长任务，后台保护已开启，切后台也不会中断）"
+                    } else {
+                        "准备中…（⚠️ 后台保护没能开启，请保持本页在前台）"
+                    }
+                }
+            }
         } else {
             statusView.text = "准备中…"
         }
@@ -302,8 +317,14 @@ class AudioEditorActivity : BaseActivity() {
             runOnUiThread {
                 busy = false
                 LongTask.stop(this@AudioEditorActivity)
-                if (!uiAlive()) return@runOnUiThread
+                if (!uiAlive()) {
+                    // 页面已经关了：这次导入的临时文件不会再被用到，清掉
+                    Storage.clearWorkDir(this@AudioEditorActivity)
+                    return@runOnUiThread
+                }
                 if (file == null) {
+                    srcFile = null
+                    Storage.clearWorkDir(this@AudioEditorActivity)
                     setActionsEnabled(true)
                     showProgress(false)
                     statusView.text = "⚠️ " + (err ?: "导入失败")
@@ -323,25 +344,53 @@ class AudioEditorActivity : BaseActivity() {
     /** @return (音频文件, 错误信息) */
     private fun prepareSource(u: Uri): Pair<File?, String?> {
         val work = Storage.workDir(this)
-        work.listFiles()?.forEach { it.delete() }
+        clearWorkFiles(work)
 
         val name = displayName(u)
         val ext = Names.ext(name).ifEmpty { "bin" }
+        val srcBytes = sizeOf(u)
 
-        setProgress(0f, "复制文件…")
-        // 内部存储就这么大，先看一眼再复制，别写成半截才报 ENOSPC
-        Storage.requireFree(work, sizeOf(u))
-        val raw = File(work, "input.$ext")
-        contentResolver.openInputStream(u)?.use { input ->
-            raw.outputStream().use { out -> input.copyTo(out) }
-        } ?: return null to "读不到这个文件，可能权限没给"
-
+        // 先 probe（直接用 Uri，不占临时空间）：时长决定 PCM 波形文件要占多少盘
         val info = try {
             MediaInfo.probe(this, u)
         } catch (_: Throwable) {
             null
         }
         val maybeVideo = info?.hasVideo == true || (info == null && FfmpegArgs.isVideoExt(ext))
+        val hintMs = info?.durationMs ?: 0L
+
+        // 临时空间 = 复制的源文件 + 视频抽出的 m4a + PCM 波形。
+        // PCM 按 decodeToPcm 的真实参数（8kHz / 16bit / 单声道）算，约 57.6MB/小时 ——
+        // 旧版只按「源文件大小 + 50MB」估，一小时的音频源文件才十几 MB、
+        // PCM 波形却有 57MB，于是空间检查放行、写到一半 ENOSPC。
+        val pcmBytes = Storage.pcmBytes(hintMs)
+        val audioBytes = if (maybeVideo) Storage.aacBytes(hintMs) else 0L
+        val need = if (hintMs > 0L) {
+            srcBytes + audioBytes + pcmBytes
+        } else {
+            // 时长读不出来就按源文件的 2 倍估个上限（PCM 是边解码边写，
+            // 不会被一次性读完，所以这里不用「源文件 × 4」那种离谱的数）
+            maxOf(srcBytes * 2L, srcBytes + 32L * 1024 * 1024)
+        }
+
+        setProgress(0f, "检查空间…")
+        // 内部存储就这么大，先看一眼再复制，别写成半截才报 ENOSPC
+        try {
+            Storage.requireFree(work, need)
+        } catch (e: IllegalStateException) {
+            return null to (e.message ?: "空间不够")
+        }
+
+        setProgress(0f, "复制文件…")
+        val raw = File(work, "input.$ext")
+        try {
+            contentResolver.openInputStream(u)?.use { input ->
+                raw.outputStream().use { out -> input.copyTo(out) }
+            } ?: return null to "读不到这个文件，可能权限没给"
+        } catch (t: Throwable) {
+            raw.delete()
+            return null to "复制文件失败：${t.message ?: t.javaClass.simpleName}"
+        }
 
         val audio: File
         if (maybeVideo) {
@@ -357,7 +406,11 @@ class AudioEditorActivity : BaseActivity() {
                     FfmpegArgs.extractEncode(raw.absolutePath, a.absolutePath, "m4a"),
                     0L
                 ) { setProgress(it * 0.5f, "转码音轨…") }
-                if (err != null) return null to "抽音轨失败：$err"
+                if (err != null) {
+                    raw.delete()
+                    a.delete()
+                    return null to "抽音轨失败：$err"
+                }
             }
             raw.delete()
             audio = a
@@ -368,7 +421,7 @@ class AudioEditorActivity : BaseActivity() {
         setProgress(0.5f, "分析波形…")
         // 把已知时长传进去：既能给出真实进度，也让看门狗按素材长度缩放
         // （传 0 时进度永远不回调、超时固定 5 分钟，长素材必挂）
-        val totalUs = (info?.durationMs ?: 0L) * 1000L
+        val totalUs = hintMs * 1000L
         val peaks = buildPeaks(audio, totalUs) { setProgress(0.5f + it * 0.45f, "分析波形…") }
         durationMs = peaks.second
         if (durationMs <= 0L) return null to "解不出音频内容，这个文件可能没有音轨"
@@ -376,6 +429,7 @@ class AudioEditorActivity : BaseActivity() {
 
         srcFile = audio
         deleted.clear()
+        history.clear()
         runOnUiThread {
             wave.peaks = peaks.first
             wave.durationMs = durationMs
@@ -402,7 +456,9 @@ class AudioEditorActivity : BaseActivity() {
             raw.delete()
             return FloatArray(0) to 0L
         }
-        val samples = (raw.length() / 2).toInt()
+        // Int 溢出防御：37 小时以上的 8kHz PCM 会超过 Int 上限，
+        // 截到 Int.MAX_VALUE 只是少算最后一点包络，不会崩
+        val samples = (raw.length() / 2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         if (samples <= 0) {
             raw.delete()
             return FloatArray(0) to 0L
@@ -431,6 +487,21 @@ class AudioEditorActivity : BaseActivity() {
         for (x in data) if (x > mx) mx = x
         if (mx > 0f) for (i in data.indices) data[i] = sqrt(data[i] / mx)
         return data to (samples.toLong() * 1000L / 8000L)
+    }
+
+    /**
+     * 清掉 cacheDir/audio_work 里的临时文件。
+     *
+     * 只碰这个 App 自己的缓存目录：用户选中的原始文件通过 SAF Uri 读取，
+     * 从来不在这里，所以不存在误删用户文件的问题。
+     */
+    private fun clearWorkFiles(work: File) {
+        try {
+            work.listFiles()?.forEach { it.delete() }
+        } catch (_: Throwable) {
+            // 单个文件删不掉（被 MediaPlayer / ffmpeg 占着）不影响导入；
+            // onDestroy 和下次导入还会再清一遍整个工作目录
+        }
     }
 
     // ---------------- 播放 ----------------
@@ -555,7 +626,7 @@ class AudioEditorActivity : BaseActivity() {
         statusView.text = if (whole) "整段都标记删除了，撤销一下" else "已标记删除，可继续选下一段"
     }
 
-    /** 只保留当前选区，其余全部标记删除 */
+    /** 只保留当前选区，其余全部标记删除。整件事算一步，撤销一次就回到裁剪前。 */
     private fun keepOnlySelection() {
         if (durationMs <= 0) {
             toast("先导入一个文件")
@@ -567,42 +638,66 @@ class AudioEditorActivity : BaseActivity() {
             toast("选区太短了")
             return
         }
-        deleted.clear()
-        if (s > 0L) addDeleted(0L, s)
-        if (e < durationMs) addDeleted(e, durationMs)
-        statusView.text =
-            if (deleted.isEmpty()) "没裁掉任何东西（选区就是全片）" else "已裁成选区，点导出"
+        // 一次算完左右两侧，只压一次快照 —— 以前调两次 addDeleted，
+        // 既会记两步历史，也会先清空再逐段加，撤销时只能退回中间状态
+        val next = Timeline.keepOnly(s, e, durationMs)
+        if (next == deleted) {
+            statusView.text = "没裁掉任何东西（选区就是全片）"
+            return
+        }
+        commit(next)
+        statusView.text = if (deleted.isEmpty()) "没裁掉任何东西（选区就是全片）" else "已裁成选区，点导出"
     }
 
     private fun addDeleted(s0: Long, e0: Long) {
+        if (durationMs <= 0L) return
         val s = s0.coerceIn(0L, durationMs)
         val e = e0.coerceIn(0L, durationMs)
         if (e <= s) return
-        // 注意别写成 deleted + (s..e)：LongRange 本身是 Iterable<Long>，
-        // 会被推到 plus(elements: Iterable<Any>) 上去，结果变成 List<Any>
-        val merged = Timeline.merge(deleted.toList() + listOf(s..e))
+        val next = Timeline.add(deleted, s..e, durationMs)
+        if (next == deleted) return
+        commit(next)
+    }
+
+    /**
+     * 修改删除标记的唯一入口：先把完整状态压进历史，再整体替换。
+     * 撤销/重做都靠这份快照，跟区间合并成几段没有关系。
+     */
+    private fun commit(next: List<LongRange>) {
+        history.record(deleted)
+        applyDeleted(next)
+    }
+
+    private fun applyDeleted(next: List<LongRange>) {
         deleted.clear()
-        deleted.addAll(merged)
+        deleted.addAll(next)
         wave.deleted = ArrayList(deleted)
         updateDelText()
     }
 
     private fun undoDelete() {
-        if (deleted.isEmpty()) {
+        val prev = history.undo(deleted)
+        if (prev == null) {
             toast("没有可撤销的")
             return
         }
-        deleted.removeAt(deleted.size - 1)
-        wave.deleted = ArrayList(deleted)
-        updateDelText()
-        statusView.text = "已撤销一次删除"
+        applyDeleted(prev)
+        statusView.text = "已撤销（还可撤销 ${history.undoDepth} 步）"
+    }
+
+    private fun redoDelete() {
+        val next = history.redo(deleted)
+        if (next == null) {
+            toast("没有可重做的")
+            return
+        }
+        applyDeleted(next)
+        statusView.text = "已重做（还可重做 ${history.redoDepth} 步）"
     }
 
     private fun clearDelete() {
         if (deleted.isEmpty()) return
-        deleted.clear()
-        wave.deleted = ArrayList<LongRange>()
-        updateDelText()
+        commit(emptyList())
         statusView.text = "删除标记已清空"
     }
 
@@ -650,7 +745,14 @@ class AudioEditorActivity : BaseActivity() {
         lastPct = -1
         setProgress(0f, "准备导出…")
         statusView.text = if (deleted.isEmpty()) "导出整段…" else "拼接导出中…"
-        if (longTask) LongTask.start(this, "导出音频")
+        if (longTask) {
+            // 真实结果说了算：服务起不来就不许在界面上写「后台保护已开启」
+            LongTask.start(this, "导出音频") { ok, _ ->
+                if (!ok && uiAlive()) {
+                    statusView.text = "拼接导出中…（⚠️ 后台保护没能开启，请保持本页在前台）"
+                }
+            }
+        }
 
         Thread {
             val msg = try {
@@ -691,15 +793,20 @@ class AudioEditorActivity : BaseActivity() {
             FfmpegArgs.exportConcat(src.absolutePath, out.absolutePath, kept, outExt)
         }
 
-        val err = Ffmpeg.run(this, args, totalMs * 1000L) { setProgress(it * 0.9f, "导出中…") }
-        if (err != null) throw IllegalStateException(err)
-        if (!out.exists() || out.length() == 0L) throw IllegalStateException("输出文件是空的")
+        try {
+            val err = Ffmpeg.run(this, args, totalMs * 1000L) { setProgress(it * 0.9f, "导出中…") }
+            if (err != null) throw IllegalStateException(err)
+            if (!out.exists() || out.length() == 0L) throw IllegalStateException("输出文件是空的")
 
-        setProgress(0.95f, "保存中…")
-        val size = out.length()
-        val saved = Output.publish(this, out, out.name, FfmpegArgs.mimeFor(outExt))
-        out.delete()
-        setProgress(1f, "100%")
-        return "✅ 已保存\n$saved\n大小 ${Fmt.humanSize(size)}"
+            setProgress(0.95f, "保存中…")
+            val size = out.length()
+            val saved = Output.publish(this, out, out.name, FfmpegArgs.mimeFor(outExt))
+            setProgress(1f, "100%")
+            return "✅ 已保存\n$saved\n大小 ${Fmt.humanSize(size)}"
+        } finally {
+            // 成功时 publish 已经把内容复制到 Download；失败/中断时这里删掉半截文件，
+            // 否则缓存目录里会留下一个永远没人清的「剪辑」残片
+            out.delete()
+        }
     }
 }

@@ -30,8 +30,23 @@ Release 里的 `full` 包就是这么来的。
 
 找一个目标 ABI 的 PIE 静态 ffmpeg，改名为 `libffmpeg.so`，覆盖对应目录里的文件，路径和文件名都不要改，然后重新构建。
 
+1.2.0 起仓库自带 `tools/build-ffmpeg-android.sh`，可以自己编一份**合规**的：
+
+```bash
+export ANDROID_NDK_HOME=/path/to/android-ndk-r26d
+./tools/build-ffmpeg-android.sh arm64-v8a
+cp build-ffmpeg/out/arm64-v8a/libffmpeg.so android/app/src/main/jniLibs/arm64-v8a/
+```
+
+目标版本 FFmpeg 6.1.2，`--enable-gpl` + libx264/libmp3lame/libopus/libvorbis，
+**不含 `--enable-nonfree`、不含 libfdk-aac**（AAC 用内置编码器 —— App 本来就这么用）。
+
 ## 许可说明
 
-ffmpeg 本身是 GPL/LGPL，但这一份构建用了 `--enable-nonfree` 才把 libfdk-aac 链接进来（libfdk-aac 的许可与 GPL 不兼容）。实际后果是：**这个二进制——以及任何包含它的 APK——不可再分发。** 如果你要重新发布，请先把二进制换成只含 GPL 组件的构建（libx264 + 内置 aac）。
+ffmpeg 本身是 GPL/LGPL，但仓库里这一份旧构建用了 `--enable-nonfree` 才把 libfdk-aac 链接进来
+（libfdk-aac 的许可与 GPL 不兼容）。实际后果是：**这个二进制——以及任何包含它的 APK——不可再分发。**
+只从 configure 里删掉 `--enable-nonfree` 不算解决：必须重新编译并替换 `libffmpeg.so`。
+
+审计结论、升级方案、分发合规清单见仓库根目录 `文档/FFMPEG-构建与许可.md`。
 
 本仓库的 Kotlin 代码是 MIT，内置二进制的许可独立存在。

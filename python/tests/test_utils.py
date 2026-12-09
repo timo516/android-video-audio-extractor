@@ -7,7 +7,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mediakit.utils import format_time, human_size, parse_time, safe_name, unique_path
+from mediakit.utils import (
+    arg_path,
+    format_time,
+    human_size,
+    parse_time,
+    resolve_range,
+    safe_name,
+    unique_path,
+)
 
 
 class ParseTimeTest(unittest.TestCase):
@@ -23,18 +31,92 @@ class ParseTimeTest(unittest.TestCase):
     def test_seconds_suffix(self):
         self.assertEqual(parse_time("90s"), 90.0)
 
-    def test_trailing_colon_is_zero(self):
-        self.assertEqual(parse_time("1:"), 60.0)
+    def test_trailing_colon_raises(self):
+        # 1.2.0 起 "1:" 不再被当成 60 秒：缺一段就是非法格式
+        with self.assertRaises(ValueError):
+            parse_time("1:")
 
-    def test_none_and_empty(self):
+    def test_none_is_zero_but_empty_string_raises(self):
         self.assertEqual(parse_time(None), 0.0)
-        self.assertEqual(parse_time(""), 0.0)
+        with self.assertRaises(ValueError):
+            parse_time("")
+        with self.assertRaises(ValueError):
+            parse_time("   ")
 
     def test_garbage_raises(self):
         with self.assertRaises(ValueError):
             parse_time("abc")
         with self.assertRaises(ValueError):
             parse_time("1:2:3:4")
+
+    def test_negative_raises(self):
+        for v in ("-1", -1, -0.5, "-0:30"):
+            with self.assertRaises(ValueError, msg=f"应当拒绝负数：{v!r}"):
+                parse_time(v)
+
+    def test_nan_and_infinity_raise(self):
+        for v in (float("nan"), float("inf"), float("-inf"), "nan", "inf", "Infinity"):
+            with self.assertRaises(ValueError, msg=f"应当拒绝 {v!r}"):
+                parse_time(v)
+
+    def test_sixty_and_above_in_minute_second_raise(self):
+        for v in ("1:70", "0:90", "1:2:99"):
+            with self.assertRaises(ValueError, msg=f"应当拒绝 {v!r}"):
+                parse_time(v)
+
+    def test_fraction_only_in_last_segment(self):
+        with self.assertRaises(ValueError):
+            parse_time("1.5:30")
+        self.assertEqual(parse_time("1:30.5"), 90.5)
+
+    def test_bool_raises(self):
+        with self.assertRaises(ValueError):
+            parse_time(True)
+
+
+class ResolveRangeTest(unittest.TestCase):
+    def test_end_defaults_to_duration(self):
+        self.assertEqual(resolve_range(0, None, 60.0), (0.0, 60.0))
+
+    def test_normal_range(self):
+        self.assertEqual(resolve_range("1:00", "1:30", 120.0), (60.0, 90.0))
+
+    def test_start_beyond_duration_raises(self):
+        with self.assertRaises(ValueError):
+            resolve_range(70, None, 60.0)
+
+    def test_end_beyond_duration_raises(self):
+        # 1.2.0 起不再「宽容掐到结尾」：超时长直接报错，由用户改
+        with self.assertRaises(ValueError):
+            resolve_range(0, 90, 60.0)
+
+    def test_start_must_be_less_than_end(self):
+        with self.assertRaises(ValueError):
+            resolve_range(30, 30, 60.0)
+        with self.assertRaises(ValueError):
+            resolve_range(40, 30, 60.0)
+
+    def test_negative_start_raises(self):
+        with self.assertRaises(ValueError):
+            resolve_range(-1, 10, 60.0)
+
+    def test_nan_raises(self):
+        with self.assertRaises(ValueError):
+            resolve_range(float("nan"), 10, 60.0)
+        with self.assertRaises(ValueError):
+            resolve_range(0, float("inf"), 60.0)
+
+    def test_unknown_duration_still_checks_order(self):
+        self.assertEqual(resolve_range(5, None, 0.0), (5.0, None))
+        with self.assertRaises(ValueError):
+            resolve_range(5, 4, 0.0)
+
+
+class ArgPathTest(unittest.TestCase):
+    def test_dash_prefixed_path_is_neutralized(self):
+        self.assertEqual(arg_path("-x.mp4"), "./-x.mp4")
+        self.assertEqual(arg_path(Path("a.mp4")), "a.mp4")
+        self.assertEqual(arg_path(Path("/tmp/-a.mp4")), "/tmp/-a.mp4")
 
 
 class FormatTest(unittest.TestCase):

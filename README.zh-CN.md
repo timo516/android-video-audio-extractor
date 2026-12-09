@@ -7,7 +7,7 @@
 ![Platform](https://img.shields.io/badge/Android-7.0%2B%20(API%2024)-3DDC84)
 ![No Internet](https://img.shields.io/badge/INTERNET-无权限-critical)
 ![License](https://img.shields.io/badge/license-MIT-blue)
-![Size](https://img.shields.io/badge/APK-8.7%20MB%20(arm64)-lightgrey)
+![Size](https://img.shields.io/badge/APK-8.5%20MB%20(arm64)-lightgrey)
 
 ---
 
@@ -21,13 +21,13 @@
 |---|---|
 | 应用名 | 声影工坊 |
 | 包名 | `com.mediakit.app` |
-| 版本 | 1.1.0（versionCode 6） |
+| 版本 | 1.2.0（versionCode 7） |
 | 最低系统 | Android 7.0（API 24） |
 | 目标系统 | Android 14（API 34） |
 | 语言 / 依赖 | Kotlin，纯系统控件；运行期 `dependencies {}` 为空（junit 只给单测用），连 androidx 都不用 |
 | 内置引擎 | ffmpeg 3.3.2 静态构建（libx264 / libmp3lame / libfdk-aac / libopus / libvorbis） |
 | 网络权限 | **无** |
-| 安装包 | 全量版 33.7 MB（4 ABI）／arm64 版 8.7 MB |
+| 安装包 | arm64 版 8.5 MB（1.2.0 只发 arm64） |
 
 ---
 
@@ -112,12 +112,13 @@ python3 -m mediakit.cli batch /sdcard/Movies -f m4a
 
 | 文件 | ABI | 大小 | 适合谁 |
 |---|---|---|---|
-| `shengying-gongfang-1.1.0-arm64.apk` | arm64-v8a | 8.7 MB | 近几年几乎所有手机，**优先选这个** |
-| `shengying-gongfang-1.1.0-full.apk` | arm64-v8a / armeabi-v7a / x86 / x86_64 | 33.7 MB | 32 位老机型、模拟器、不确定架构时 |
+| `shengying-gongfang-1.2.0-arm64.apk` | arm64-v8a | 8.5 MB | 近几年几乎所有手机，**优先选这个** |
+| `shengying-gongfang-1.1.0-arm64.apk` | arm64-v8a | 8.7 MB | 上一版，留作回滚 |
+| `shengying-gongfang-1.1.0-full.apk` | arm64-v8a / armeabi-v7a / x86 / x86_64 | 33.7 MB | 32 位老机型、模拟器（仅 1.1.0 有全量版，1.2.0 只出 arm64） |
 
 安装时系统会提示「未知来源应用」，允许即可；未上架任何应用商店。
 
-> **签名说明**：1.0.3 起换成正式签名（RSA 4096，有效期至 2056 年），与 1.0.0～1.0.2 的 debug 签名**不兼容**。如果你装过旧版，需要先卸载再装 1.0.3，否则会报「应用未安装 / 签名不一致」。之后各版本都能直接覆盖升级，1.1.0 沿用同一张证书。
+> **签名说明**：1.0.3 起换成正式签名（RSA 4096，有效期至 2056 年），与 1.0.0～1.0.2 的 debug 签名**不兼容**。如果你装过旧版，需要先卸载再装 1.0.3，否则会报「应用未安装 / 签名不一致」。之后各版本都能直接覆盖升级，1.1.0、1.2.0 沿用同一张证书。
 
 ### 验证安装包
 
@@ -135,13 +136,13 @@ EF:4C:A4:77:06:01:7A:BE:4A:19:2C:11:52:7B:0C:7D:6C:B9:A2:B8:D6:70:A1:87:66:67:D2
 自己校验，装了 Android SDK 的话：
 
 ```bash
-apksigner verify --print-certs shengying-gongfang-1.1.0-arm64.apk
+apksigner verify --print-certs shengying-gongfang-1.2.0-arm64.apk
 ```
 
 只有 JDK 也行：
 
 ```bash
-keytool -printcert -jarfile shengying-gongfang-1.1.0-arm64.apk
+keytool -printcert -jarfile shengying-gongfang-1.2.0-arm64.apk
 ```
 
 输出里必须包含上面那串指纹；对不上就说明不是原版，别装。
@@ -150,6 +151,7 @@ keytool -printcert -jarfile shengying-gongfang-1.1.0-arm64.apk
 
 | 文件 | SHA-256 |
 |---|---|
+| `shengying-gongfang-1.2.0-arm64.apk` | `9c9fed5d1e843e495c14625e6e959ee66758a8b9c62a8f25afe97c4d530f96cb` |
 | `shengying-gongfang-1.1.0-arm64.apk` | `e2b8a895ea628aa85c7a23bbcec9b7817099a8cc05489bf476b7b7061bfcfb52` |
 | `shengying-gongfang-1.1.0-full.apk` | `3bdaae2380f394632abc783f65031c34569e848ce4e5e3a5f6d076b6684aa808` |
 

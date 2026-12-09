@@ -16,7 +16,7 @@ from typing import Callable, Optional
 from . import config
 from . import ffmpeg_tool as ft
 from .media_info import probe
-from .utils import format_time, parse_time, safe_name, unique_path
+from .utils import arg_path, format_time, resolve_range, safe_name, unique_path
 
 ProgressFn = Optional[Callable[[float, float], None]]
 
@@ -45,7 +45,7 @@ def build_args(
     seek_after_input = copy_mode and audio_only
     if start > 0 and not seek_after_input:
         args += ["-ss", f"{start:.3f}"]
-    args += ["-i", str(src)]
+    args += ["-i", arg_path(src)]
     if start > 0 and seek_after_input:
         args += ["-ss", f"{start:.3f}"]
     args += ["-t", f"{duration:.3f}"]
@@ -68,7 +68,7 @@ def build_args(
             "-movflags", "+faststart",
         ]
 
-    args += [str(dst)]
+    args += [arg_path(dst)]
     return args
 
 
@@ -93,15 +93,11 @@ def clip(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     info = probe(src)
-    s = parse_time(start)
-    e = parse_time(end) if end is not None else info.duration
-
-    if info.duration and s >= info.duration:
-        raise ValueError(f"开始时间 {format_time(s)} 超出了文件总长 {format_time(info.duration)}")
-    if e is not None and e <= s:
-        raise ValueError("结束时间必须大于开始时间")
-    if info.duration and e and e > info.duration + 0.5:
-        e = info.duration   # 宽容处理：超出就掐到结尾
+    # 所有时间参数在这里一次性校验：负数 / NaN / Infinity / 非法格式 / 超时长 / 起点≥终点
+    # 都直接抛 ValueError，绝不会走到 build_args 去拼一条注定失败的 ffmpeg 命令。
+    s, e = resolve_range(start, end, info.duration)
+    if e is None:
+        raise ValueError("读不出这个文件的时长，请显式指定终点（--end）")
 
     duration = e - s
     if duration <= 0:

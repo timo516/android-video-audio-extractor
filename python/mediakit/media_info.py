@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -105,7 +106,15 @@ def _probe_with_ffprobe(exe: str, p: Path, info: MediaInfo) -> MediaInfo:
 
     fmt = data.get("format", {})
     info.container = fmt.get("format_name", "") or ""
-    info.duration = float(fmt.get("duration") or 0)
+    # duration 可能是 "N/A" / NaN / 负数（坏文件、流式容器）：
+    # 统一归零当「时长未知」，别让 NaN 流进时间校验（NaN 的任何比较都是 False，
+    # 会让「起点<终点」「不超时长」这些检查全部失效）
+    try:
+        info.duration = float(fmt.get("duration") or 0)
+    except (TypeError, ValueError):
+        info.duration = 0.0
+    if not math.isfinite(info.duration) or info.duration < 0:
+        info.duration = 0.0
     info.size = int(fmt.get("size") or info.size)
 
     for st in data.get("streams", []):

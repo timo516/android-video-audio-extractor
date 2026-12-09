@@ -56,10 +56,13 @@ object Ffmpeg {
             return "启动失败: ${e.message}"
         }
 
-        // 看门狗：ffmpeg 万一卡死（坏文件、编码器异常），不能让 busy 永远为 true
+        // 看门狗：ffmpeg 万一卡死（坏文件、编码器异常），不能让 busy 永远为 true。
+        // 上限按 4×时长+2分钟 给足余量、封顶 6 小时：旧的 30 分钟硬顶意味着
+        // 素材超过约 7 分钟就一定撞顶，精确剪（重编码）慢设备上会被误杀成「文件可能损坏」。
+        // 时长未知（probe 失败但界面仍允许处理）时兜底 30 分钟，别再用 5 分钟卡死长文件。
         val timeLimitMs =
-            if (totalUs > 0) (totalUs / 1000L * 4L + 120_000L).coerceIn(180_000L, 1_800_000L)
-            else 300_000L
+            if (totalUs > 0) (totalUs / 1000L * 4L + 120_000L).coerceIn(180_000L, 21_600_000L)
+            else 1_800_000L
         val timedOut = AtomicBoolean(false)
         val finished = AtomicBoolean(false)
         val watchdog = Thread {
@@ -117,6 +120,11 @@ object Ffmpeg {
                 }
             }
         } catch (_: Throwable) {
+            // 读输出流异常（进程被杀、管道断开）：别在 waitFor 上无限等
+            try {
+                proc.destroy()
+            } catch (_: Throwable) {
+            }
         }
 
         val code = try {
@@ -128,6 +136,15 @@ object Ffmpeg {
         finished.set(true)
         try {
             errThread.join(1000)
+        } catch (_: Throwable) {
+        }
+        // 管道句柄显式关掉：批量导出时靠 GC 回收会攒住大量 fd
+        try {
+            proc.inputStream.close()
+        } catch (_: Throwable) {
+        }
+        try {
+            proc.errorStream.close()
         } catch (_: Throwable) {
         }
 
@@ -143,3 +160,4 @@ object Ffmpeg {
         }
     }
 }
+

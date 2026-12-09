@@ -1,11 +1,44 @@
-name: CI
+name: ci
 
 on:
   push:
   pull_request:
-  workflow_dispatch:
 
 jobs:
+  android:
+    name: Android 编译 + 单测 + lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # 仓库里没有 gradlew wrapper（手机上生成不了可执行位），用指定版本的 Gradle
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 安装 compileSdk 34
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      # lint.abortOnError=true：String.format 不带 Locale 这类问题在这里拦
+      - name: 单测 + lint + 编译
+        run: gradle -p android :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+
+      - name: 上传测试与 lint 报告
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reports
+          path: |
+            android/app/build/test-results/
+            android/app/build/reports/
+
   python:
     name: Python 单测 + ffmpeg 参数回归
     runs-on: ubuntu-latest
@@ -16,52 +49,15 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: 装 ffmpeg（smoke 要用；顺带证明"只用系统 ffmpeg"这条成立）
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-
       - name: 单测（纯函数，不需要 ffmpeg）
-        run: cd python && python -m unittest discover -s tests -v
+        run: python -m unittest discover -s tests -v
 
-      - name: 生成素材 + 参数回归
-        run: |
-          ./tools/make-fixtures.sh
-          ./tools/smoke.sh
+      - name: 安装 ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
-  android:
-    name: Android 编译 + JVM 单测
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+      # 用「App 里完全相同的参数」造最容易翻车的素材并回归（mkv+字幕 / opus / wav）
+      - name: 造素材
+        run: bash tools/make-fixtures.sh
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      # 负责装 cmdline-tools 并接受 license（AGP 需要平台 34 与 build-tools 34）
-      - uses: android-actions/setup-android@v3
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.7"
-
-      - name: 指向 SDK
-        run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties
-
-      - name: 编译 + 单测
-        run: cd android && gradle --no-daemon --console=plain assembleDebug testDebugUnitTest
-
-      - name: 测试报告
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-reports
-          path: android/app/build/reports/tests/
-          if-no-files-found: ignore
-
-      - name: Debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug
-          path: android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: ignore
+      - name: 参数回归
+        run: bash tools/smoke.sh

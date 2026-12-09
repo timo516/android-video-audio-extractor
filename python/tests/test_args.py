@@ -9,12 +9,31 @@ import sys
 import unittest
 from pathlib import Path
 
-# build_args 里会拿 ft.ffmpeg() 当 args[0]，这里指到一个一定存在的可执行文件上，
-# 免得测试依赖"机器上装了 ffmpeg"。
-os.environ.setdefault("FFMPEG_BIN", sys.executable)
-
+from mediakit import ffmpeg_tool as _ft                              # noqa: E402
 from mediakit.clip import build_args as clip_args                     # noqa: E402
 from mediakit.extract import build_args as extract_args              # noqa: E402
+
+# build_args 里会拿 ft.ffmpeg() 当 args[0]，这里指到一个一定存在的可执行文件上，
+# 免得测试依赖"机器上装了 ffmpeg"。
+# 注意只在模块测试期间生效：以前用模块级 setdefault 会把 FFMPEG_BIN 泄漏给
+# tests/test_media_integration.py，那个文件里的真实 ffmpeg 调用会变成「跑了一次 python」，
+# 表现是「输出文件为空」。
+_PREV_FFMPEG_BIN = None
+
+
+def setUpModule():
+    global _PREV_FFMPEG_BIN
+    _PREV_FFMPEG_BIN = os.environ.get("FFMPEG_BIN")
+    os.environ["FFMPEG_BIN"] = sys.executable
+    _ft._ff = None
+
+
+def tearDownModule():
+    if _PREV_FFMPEG_BIN is None:
+        os.environ.pop("FFMPEG_BIN", None)
+    else:
+        os.environ["FFMPEG_BIN"] = _PREV_FFMPEG_BIN
+    _ft._ff = None
 
 
 class ExtractArgsTest(unittest.TestCase):
@@ -40,10 +59,24 @@ class ExtractArgsTest(unittest.TestCase):
         self.assertEqual(args[args.index("-ss") + 1], "10.000")
         self.assertEqual(args[args.index("-t") + 1], "10.000")
 
-    def test_unknown_format_falls_back_to_copy(self):
-        args, lossless = extract_args(Path("a.mp4"), Path("o.xyz"), "xyz", src_codec="aac")
-        self.assertFalse(lossless)
-        self.assertIn("copy", args)
+    def test_unsupported_format_raises(self):
+        # 1.2.0 起不再「查不到编码器就 copy」——那会产出扩展名和内容不一致的文件
+        with self.assertRaises(ValueError):
+            extract_args(Path("a.mp4"), Path("o.xyz"), "xyz", src_codec="aac")
+        with self.assertRaises(ValueError):
+            extract_args(Path("a.mp4"), Path("o.mp3"), "", src_codec="aac")
+
+    def test_every_supported_format_has_an_encoder(self):
+        # 白名单里的每个格式都必须映射到编码器参数，不允许落到 copy
+        for fmt in ("m4a", "mp3", "aac", "flac", "wav", "opus", "ogg"):
+            args, _ = extract_args(Path("a.mp4"), Path(f"o.{fmt}"), fmt, src_codec="")
+            self.assertIn("-c:a", args, msg=fmt)
+            self.assertNotIn("copy", args, msg=fmt)
+
+    def test_dash_prefixed_paths_are_neutralized(self):
+        args, _ = extract_args(Path("-a.mp4"), Path("-o.mp3"), "mp3", src_codec="aac")
+        self.assertIn("./-a.mp4", args)
+        self.assertIn("./-o.mp3", args)
 
 
 class ClipArgsTest(unittest.TestCase):

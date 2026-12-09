@@ -30,8 +30,25 @@ That is exactly how the `full` APK in Releases is produced.
 
 Find a PIE static ffmpeg build for the target ABI, rename it to `libffmpeg.so`, overwrite the file in the matching directory, keep the path and name unchanged, then rebuild.
 
+Since 1.2.0 the repo ships `tools/build-ffmpeg-android.sh`, which builds a **license-compliant** binary:
+
+```bash
+export ANDROID_NDK_HOME=/path/to/android-ndk-r26d
+./tools/build-ffmpeg-android.sh arm64-v8a
+cp build-ffmpeg/out/arm64-v8a/libffmpeg.so android/app/src/main/jniLibs/arm64-v8a/
+```
+
+Target: FFmpeg 6.1.2 with `--enable-gpl` + libx264/libmp3lame/libopus/libvorbis,
+**no `--enable-nonfree`, no libfdk-aac** (AAC uses the native encoder — which is what the app already uses).
+
 ## License note
 
-ffmpeg itself is GPL/LGPL, but this particular build was produced with `--enable-nonfree` so that libfdk-aac could be linked in (libfdk-aac's license is not GPL-compatible). The practical consequence: **the resulting binary — and therefore an APK containing it — is not redistributable.** Keep that in mind if you republish the app; replace the binary with a GPL-only build (libx264 + native aac) first.
+ffmpeg itself is GPL/LGPL, but the old build in this repo was produced with `--enable-nonfree` so that
+libfdk-aac could be linked in (libfdk-aac's license is not GPL-compatible). The practical consequence:
+**the resulting binary — and therefore an APK containing it — is not redistributable.**
+Removing `--enable-nonfree` from a configure line does not fix anything by itself: the binary has to be
+rebuilt and replaced.
+
+See `文档/FFMPEG-构建与许可.md` for the audit, the upgrade plan, and the distribution checklist.
 
 The Kotlin code in this repo is MIT; the bundled binary keeps its own license.

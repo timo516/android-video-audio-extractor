@@ -98,9 +98,13 @@ def run(args, timeout: Optional[float] = None, quiet: bool = True) -> str:
     """同步执行 ffmpeg/ffprobe，返回 stdout+stderr 文本；失败抛 FFmpegError。
 
     失败时异常对象带 .output（完整输出），需要解析全文的调用方用它。
+    timeout 默认 300s：ffprobe / ffmpeg -i 都是读个头部就退出，
+    300 秒还没完就是挂了（坏文件、存储卡卡死），别无限等。
     """
     exe = args[0]
     cmd = [exe] + list(args[1:])
+    if timeout is None:
+        timeout = 300.0
     try:
         proc = subprocess.run(
             cmd,
@@ -123,6 +127,16 @@ def run(args, timeout: Optional[float] = None, quiet: bool = True) -> str:
     return out
 
 
+def watchdog_seconds(total_seconds: float) -> float:
+    """看门狗时长（秒），口径与 Android 端 Ffmpeg.run 一致：
+    4×时长+120s，夹在 180s..21600s；时长未知给 1800s。
+    （旧的固定 5 分钟会让长文件必超时；30 分钟硬顶又会误杀慢设备上的精确剪。）
+    """
+    if total_seconds and total_seconds > 0:
+        return min(max(total_seconds * 4 + 120, 180), 21600)
+    return 1800.0
+
+
 def run_with_progress(
     args,
     total_seconds: float,
@@ -137,9 +151,16 @@ def run_with_progress(
 
     stderr 用独立线程收：stdout/stderr 两条 PIPE 只读一条时，
     另一条写满 64KB 后 ffmpeg 卡在写上、Python 卡在读上 —— 双向死锁。
+
+    超时用独立 Timer 直接 kill 进程：只在 finally 里 proc.wait(timeout)
+    是救不了真卡死的 —— 卡死时 stdout 永远不 EOF，for 循环出不来，
+    finally 根本执行不到（这正是 1.1.0 声称修了但没修透的点）。
+    timeout 不传时用 watchdog_seconds(total_seconds)。
     """
     exe = args[0]
     cmd = [exe] + list(args[1:]) + ["-progress", "pipe:1", "-nostats", "-loglevel", "error"]
+    if timeout is None:
+        timeout = watchdog_seconds(total_seconds)
 
     proc = subprocess.Popen(
         cmd,
@@ -167,6 +188,20 @@ def run_with_progress(
     drainer = threading.Thread(target=_drain_stderr, daemon=True)
     drainer.start()
 
+    # 超时看门狗：kill 掉进程 → stdout EOF → 主循环自然退出 → 走到收尾
+    timed_out = threading.Event()
+
+    def _kill_on_timeout() -> None:
+        timed_out.set()
+        try:
+            proc.kill()
+        except Exception:  # noqa: BLE001
+            pass
+
+    watchdog = threading.Timer(timeout, _kill_on_timeout)
+    watchdog.daemon = True
+    watchdog.start()
+
     try:
         assert proc.stdout is not None
         for line in proc.stdout:
@@ -181,15 +216,34 @@ def run_with_progress(
             elif key == "progress" and value == "end":
                 if on_progress:
                     on_progress(total_seconds, total_seconds)
-    finally:
+    except BaseException:
+        # 调用方被 Ctrl+C / 上层取消：先杀掉 ffmpeg 再往上抛，
+        # 否则下面 finally 里的 wait(30) 会让「取消」白等半分钟
         try:
-            proc.wait(timeout=timeout)
+            proc.kill()
+        except Exception:  # noqa: BLE001 —— 收尾路径，进程可能已经没了
+            pass
+        raise
+    finally:
+        watchdog.cancel()
+        try:
+            proc.wait(timeout=30)
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
-            err_chunks.append(f"（超时 {timeout}s，已强制结束）")
         drainer.join(1)
+        # 管道句柄必须显式关：靠 GC 回收的 fd 在批量处理几百个文件时会攒满
+        for stream in (proc.stdout, proc.stderr):
+            try:
+                if stream is not None:
+                    stream.close()
+            except Exception:  # noqa: BLE001
+                pass
 
+    # 只有"被看门狗杀了且退出码非 0"才算超时；进程抢在 Timer 前正常退出（returncode==0）
+    # 时不能误报 —— 那个竞态窗口在 4×时长+120s 的边界上真实存在。
+    if timed_out.is_set() and proc.returncode != 0:
+        raise FFmpegError(f"执行超时（{timeout:g}s），已强制结束。文件可能损坏或太大")
     stderr_text = "".join(err_chunks)
     if proc.returncode != 0:
         tail = "\n".join(stderr_text.strip().splitlines()[-12:])
@@ -204,3 +258,4 @@ def make_bar(done: float, total: float, width: int = 28) -> str:
         bar = "█" * filled + "─" * (width - filled)
         return f"[{bar}] {ratio * 100:5.1f}%  {parse_time(done)}/{parse_time(total)}"
     return f"已处理 {parse_time(done)}"
+

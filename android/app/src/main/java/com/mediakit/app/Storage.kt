@@ -23,9 +23,29 @@ object Storage {
         }
         if (free < needBytes + HEADROOM) {
             throw IllegalStateException(
-                "空间不够：这个文件约 ${Fmt.humanSize(needBytes)}，可用只有 ${Fmt.humanSize(free)}。清点空间再试。"
+                "空间不够：这次需要约 ${Fmt.humanSize(needBytes)}（含临时文件余量 " +
+                    "${Fmt.humanSize(HEADROOM)}），可用只有 ${Fmt.humanSize(free)}。清点空间再试。"
             )
         }
+    }
+
+    /**
+     * 波形解码出来的 PCM 体积。
+     *
+     * 参数固定是 decodeToPcm 里的 8kHz / 16bit / 单声道：
+     * 8000 × 2 字节 = 16000 字节/秒 ≈ 57.6MB/小时。
+     * 以前导入前只按「源文件大小 + 50MB」估，小时的音频源才十几 MB，
+     * PCM 却有 57MB，检查放行后写到一半才 ENOSPC。
+     */
+    fun pcmBytes(durationMs: Long): Long {
+        if (durationMs <= 0L) return 0L
+        return durationMs * 16L
+    }
+
+    /** 视频抽出音轨后的 m4a 体积（AAC 192kbps = 24000 字节/秒），用于预留空间 */
+    fun aacBytes(durationMs: Long): Long {
+        if (durationMs <= 0L) return 0L
+        return durationMs * 24L
     }
 
     /**

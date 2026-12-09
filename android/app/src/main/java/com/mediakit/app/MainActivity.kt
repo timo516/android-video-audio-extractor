@@ -309,8 +309,16 @@ class MainActivity : BaseActivity() {
         showProgress(true)
         setProgress(0f, "准备中…")
         if (longTask) {
-            LongTask.start(this, title)
-            statusView.text = "$title（长任务，切后台也不会中断）"
+            statusView.text = "$title（长任务，正在开启后台保护…）"
+            LongTask.start(this, title) { ok, _ ->
+                if (uiAlive()) {
+                    statusView.text = if (ok) {
+                        "$title（长任务，后台保护已开启，切后台也不会中断）"
+                    } else {
+                        "$title（⚠️ 后台保护没能开启，请保持本页在前台）"
+                    }
+                }
+            }
         } else {
             statusView.text = title
         }

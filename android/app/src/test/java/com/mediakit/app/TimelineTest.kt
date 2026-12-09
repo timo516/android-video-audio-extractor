@@ -49,4 +49,45 @@ class TimelineTest {
     fun `total sums segment lengths`() {
         assertEquals(300L, Timeline.total(listOf(0L..100L, 500L..700L)))
     }
+
+    @Test
+    fun `add merges into the existing deleted set`() {
+        assertEquals(
+            listOf(100L..300L),
+            Timeline.add(listOf(100L..200L), 150L..300L, 1000L)
+        )
+    }
+
+    @Test
+    fun `add clamps to the media duration`() {
+        assertEquals(listOf(900L..1000L), Timeline.add(emptyList(), 900L..1200L, 1000L))
+        assertEquals(emptyList<LongRange>(), Timeline.add(emptyList(), 1200L..1300L, 1000L))
+    }
+
+    @Test
+    fun `add does not mutate the input list`() {
+        val before = listOf<LongRange>(100L..200L)
+        Timeline.add(before, 500L..600L, 1000L)
+        assertEquals(listOf(100L..200L), before)
+    }
+
+    @Test
+    fun `keep only marks both sides as deleted`() {
+        assertEquals(listOf(0L..300L, 700L..1000L), Timeline.keepOnly(300L, 700L, 1000L))
+    }
+
+    @Test
+    fun `keep only at the beginning leaves the tail deleted`() {
+        assertEquals(listOf(400L..1000L), Timeline.keepOnly(0L, 400L, 1000L))
+    }
+
+    @Test
+    fun `keep only the whole file deletes nothing`() {
+        assertEquals(emptyList<LongRange>(), Timeline.keepOnly(0L, 1000L, 1000L))
+    }
+
+    @Test
+    fun `keep only with an empty selection keeps everything`() {
+        assertEquals(emptyList<LongRange>(), Timeline.keepOnly(500L, 500L, 1000L))
+    }
 }

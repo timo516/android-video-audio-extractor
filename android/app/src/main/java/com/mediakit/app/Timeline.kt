@@ -30,6 +30,30 @@ object Timeline {
         return merged
     }
 
+    /**
+     * 在已有删除集合上追加一段，自动裁到 [0, durationMs] 并合并。
+     * 返回新列表，不改动入参（撤销栈里存的是旧状态，必须是独立的）。
+     */
+    fun add(deleted: List<LongRange>, add: LongRange, durationMs: Long): List<LongRange> {
+        val s = add.first.coerceIn(0L, durationMs)
+        val e = add.last.coerceIn(0L, durationMs)
+        if (e <= s) return ArrayList(deleted)
+        // 注意别写成 deleted + (s..e)：LongRange 本身是 Iterable<Long>，
+        // 会被推到 plus(elements: Iterable<Any>) 上去，结果变成 List<Any>
+        return merge(deleted.toList() + listOf(s..e))
+    }
+
+    /** 「只留这段」：把选区左右两侧都标成删除，一次算完（一次撤销就能退回）。 */
+    fun keepOnly(s0: Long, e0: Long, durationMs: Long): List<LongRange> {
+        val s = s0.coerceIn(0L, durationMs)
+        val e = e0.coerceIn(0L, durationMs)
+        if (e <= s) return emptyList()
+        val out = ArrayList<LongRange>(2)
+        if (s > 0L) out.add(0L..s)
+        if (e < durationMs) out.add(e..durationMs)
+        return merge(out)
+    }
+
     /** 由"已删除区间"算出"保留区间" */
     fun kept(deleted: List<LongRange>, durationMs: Long, minKeepMs: Long = MIN_KEEP_MS): List<LongRange> {
         if (durationMs <= 0L) return emptyList()
