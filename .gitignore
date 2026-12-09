@@ -6,6 +6,7 @@ build/
 .gradle/
 captures/
 .cxx/
+web/*.html
 
 # 本地环境
 android/local.properties

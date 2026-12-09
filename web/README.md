@@ -5,9 +5,11 @@
 
 ## 文件
 
+单文件版约 41 MB，是构建产物，**不进仓库**（避免 clone 时被一起拉下来），从 Releases 下载：
+
 | 文件 | 说明 |
 | --- | --- |
-| `声影工坊-2.0有skill.html` | 单文件版，约 41 MB。CSS / JS / ffmpeg.wasm（base64 内联）全在这一个文件里，双击即可离线使用，不发任何网络请求 |
+| [`声音工坊—网页版.html`](https://github.com/timo516/android-video-audio-extractor/releases/download/v1.2.0/shengying-gongfang-web-2.0.html) | 单文件版，约 41 MB。CSS / JS / ffmpeg.wasm（base64 内联）全在这一个文件里，双击即可离线使用，不发任何网络请求 |
 
 ## 用法
 
