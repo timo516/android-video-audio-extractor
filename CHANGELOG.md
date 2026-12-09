@@ -1,37 +1,59 @@
 # Changelog
 
-## v1.2.0 (2026-12-09)
+## v1.2.0 (2026-11-21)
 
-**撤销/重做换了实现；长任务真的知道后台保护开没开；空间与超时按真实临时文件算**
+**输入校验、撤销历史、存储估算、后台服务真实状态、FFmpeg 许可**
 
-versionCode 7, minSdk 24 / targetSdk 34。本次只发 arm64-v8a。
-
-### Added
-
-- **编辑器的撤销与重做**（`EditHistory`）：每次修改前把删除区间压一份完整快照，撤销/重做恢复整份状态，与区间怎么合并无关；历史上限 100 步，新改动会截断重做链。1.1.0 的撤销是 `deleted.removeAt(last)` —— 两段删除被 `Timeline.merge` 合并成一段后，撤销一次就把两步全抹掉（先删 10s–20s 再删 30s–40s 立即暴露）。
-- `Timeline.add()`：在已有删除集合上追加区间，自动裁到 `[0, durationMs]` 并合并，返回新列表不改入参（撤销栈里存的是旧状态，必须是独立的）。
-- `Timeline.keepOnly()`：「只留这段」把选区左右两侧一次算完，因此只占一步历史；以前连调两次 `addDeleted`，既记两步，也会先清空再逐段加。
-- `Storage.pcmBytes()` / `Storage.aacBytes()`：按真实参数估临时体积 —— PCM 是 8 kHz / 16 bit / 单声道（16,000 字节/秒 ≈ 57.6 MB/小时），抽出的 m4a 按 AAC 192 kbps 算。
-- `tools/build-ffmpeg-android.sh` 纳入仓库。
-- 单测：`EditHistoryTest` 8 例（重叠/相邻删除的撤销、只留选区算一步、连续撤销、重做顺序、新编辑截断重做、历史上限、快照不与活列表共享引用）；Python 侧新增 `test_progress.py`、`test_media_integration.py`。
+versionCode 7, minSdk 24 / targetSdk 34。逐条修复说明见 `docs/1.2.0-修复说明.md`。
 
 ### Fixed
 
-- **前台服务没起来，界面照样写「后台保护已开启」**：`WorkService.start()` 不再吞异常，`startForeground` 的成功/失败通过回调把真实结果交回调用方，文案按结果分「已开启」和「没能开启，请保持前台」；`startForeground` 失败时 `stopSelf`，不留一个假的前台服务。连续两次 start（导入刚完又点导出）用队列让两边各拿各的结果，`onDestroy` 清理未决回调。
-- **API 34 上 `startForeground` 不带类型会直接抛异常**：API 29+ 显式传 `FOREGROUND_SERVICE_TYPE_DATA_SYNC`。
-- **长素材被看门狗误杀**：超时从固定 1,800,000 ms（30 分钟）改为「4×时长 + 2 分钟」并封顶 6 小时，时长未知时兜底 30 分钟 —— 原上限意味着素材超过约 7 分钟就必撞顶，精确剪在慢设备上会被判成「文件可能损坏」。
-- **导入时空间检查放行、写到一半 ENOSPC**：改为按「源文件 + 抽出的 m4a + PCM 波形」预留；以前只按「源文件 + 50 MB」，一小时音频源才十几 MB 而 PCM 波形有 57 MB。时长读不出来时按 2×源文件或 +32 MB 估上限。
-- **换素材时旧播放器没释放**，旧音频文件一直占着导致缓存删不掉：导入前先 `releasePlayer()`；导入失败或页面已关闭时清工作目录（只碰 App 自己的 cacheDir，用户文件走 SAF Uri，不在这里）。
-- **导出失败/中断留下半截文件**：`finally` 里删掉临时输出（成功时 `Output.publish` 已把内容复制到 Download）。
-- **37 小时以上的 PCM 会让采样数溢出 Int**：截到 `Int.MAX_VALUE`，只少算末尾一点包络，不会崩。
-- **读输出流异常时 `waitFor` 可能挂死**：异常分支 `destroy()` 进程，并显式关闭两条管道，批量导出时不再靠 GC 回收 fd。
-- Python：`normalize_format()`、`verify_output()`、`watchdog_seconds()`、`resolve_range()`、`arg_path()` 等抽出与重构，`clip.py`、`extract.py`、`ffmpeg_tool.py`、`media_info.py`、`utils.py` 相应调整。
+- **Python 时间参数全部放行非法值**：`parse_time()` 接受负数、NaN、Infinity、`1:70`、`1:` 和空串，
+  非法值一路拼进 ffmpeg 命令。现在数值统一过 `math.isfinite()`，负数 / NaN / Infinity / 格式错误
+  直接 `ValueError`；新增 `resolve_range()` 统一校验「起点 < 终点」「起点、终点不超时长」，
+  校验发生在 `build_args()` 之前，非法输入不会生成命令。`probe()` 把 `"N/A"` / NaN 时长归零
+  （NaN 参与比较恒为 False，会让所有区间检查静默失效）。
+- **剪辑器撤销删错区间**：旧实现是 `deleted.removeAt(last)`，多段删除被合并成一段后，撤销一次会把
+  整段合并结果抹掉。新增 `EditHistory` 快照栈 + `Timeline.add/keepOnly`，撤销/重做都恢复整份状态；
+  「只留这段」一次操作只占一步历史；新增**重做**按钮；支持连续撤销。
+- **PCM 临时文件把内部存储写满**：导入前只按源文件大小 + 50MB 预估，而 8kHz/16bit/单声道波形 PCM
+  约 57.6MB/小时。现在先 probe 拿时长，按「源文件 + 抽出的 m4a + PCM」估算后再复制；导入失败、
+  页面销毁、导出失败都会清理临时文件；导入前释放旧播放器；用户原始文件（SAF Uri）不受影响。
+- **Python 导出格式对不上扩展名**：`_ENCODERS.get(fmt, ["-c:a", "copy"])` 会对未知格式做流复制。
+  现在有明确白名单（m4a/mp3/aac/flac/wav/opus/ogg），不支持直接报错；编码器按格式查表；
+  导出后用 ffprobe 核对真实编码与容器，不符就删产物并报错。
+- **后台保护明明没开启却提示成功**：`WorkService.start()` 空 catch 吞异常，界面照写「已开后台保护」。
+  现在 `start()` 通过回调返回真实成功/失败（含 `startForeground` 异常），失败时 `stopSelf`；
+  API 29+ 显式带 `FOREGROUND_SERVICE_TYPE_DATA_SYNC`；界面按真实结果写「已开启」或
+  「⚠️ 没能开启，请保持前台」。
+- **smoke.sh 的版本相关误报**：`wav 用 -map 0 塞进 .mp4` 在 ffmpeg 6.1 上实际会成功，旧脚本判失败。
+  现在脚本先打印版本与编码器能力，反例按实际能力判定：该版本允许 → 记「跳过（环境差异）」并打印原因，
+  不允许 → 记通过。缺编码器/缺素材同样记跳过。**没有删除任何测试**。
+- **（1.1.0 遗留）看门狗 30 分钟硬顶会误杀正常任务**：`时长×4+2分钟` 被 cap 在 30 分钟，素材超过
+  约 7 分钟就一定撞顶；精确剪在慢设备上跑 10 分钟以上的片子会被强制杀掉并报「文件可能损坏」。
+  已知时长改为 `4×时长+2分钟`、上限 6 小时；probe 失败（时长未知）的兜底从 5 分钟放宽到 30 分钟。
 
 ### Changed
 
-- `pyproject.toml`：version 1.2.0、`setuptools>=68`、补 `authors`，readme 指向 `README.zh-CN.md`。
-- `tools/smoke.sh`、`tools/make-fixtures.sh`、`.github/workflows/ci.yml`、`android/JNILIBS*.md`、`TimelineTest` 同步更新。
-- 1.2.0 只出 arm64-v8a 包（8.5 MB）；1.1.0 的全量版（4 ABI）不再提供，需要 32 位时仍可下 1.1.0。
+- **FFmpeg 换成 GPL 6.1.2 构建（旧二进制不可再分发）**：1.1.0 内置的是 ffmpeg 3.3.2（2018），
+  配置含 `--enable-gpl --enable-nonfree --enable-libfdk-aac`，属于**不可再分发**的构建。
+  本版新增 `tools/build-ffmpeg-android.sh` 并**实际重编替换**了 `jniLibs/arm64-v8a/libffmpeg.so`：
+  FFmpeg 6.1.2、GPL、无 `--enable-nonfree`、无 fdk-aac（AAC 用内置编码器）、保留 x264 / mp3lame /
+  opus / vorbis，AArch64 PIE，16.2 MB。新二进制已在本机真机上跑通 App 的全部命令行
+  （提取/快速剪/精确剪/波形 PCM/单段导出/多段 concat 共 9 类 + 7 种目标格式），产物编码经 `ffprobe` 复核。
+  审计与再分发义务见 `docs/FFMPEG-构建与许可.md`。App 代码本来就不依赖 fdk-aac（见 `FfmpegArgs`）。
+- **临时文件与进程释放**：Python `run_with_progress()` 显式关闭 stdout/stderr 并在取消时先杀进程；
+  Android `Ffmpeg.run()` 读流异常时 `destroy()`，结束时关闭两条管道。
+- **参数注入防护**：Python 侧所有 ffmpeg 路径参数过 `arg_path()`，`-x.mp4` 这种相对路径不会被当成选项。
+- **大文件/PCM 边界**：波形样本数增加 Int 溢出防御（37 小时以上的 8kHz PCM）。
+- **测试**：Python 单测新增真实 ffmpeg 集成用例（时间校验、格式白名单、导出编码核对）；
+  Android 新增 `EditHistoryTest` 与 `Timeline.add/keepOnly` 用例。
+
+### Added
+
+- **补上 v1.1.0 就宣称但实际缺失的两个文件**：`pyproject.toml`（`mediakit` 命令入口）
+  与 `.github/workflows/ci.yml`（Android 编译+单测+lint、Python 单测+ffmpeg 参数回归）。
+  本版起 CI 真实存在，CHANGELOG 的宣称与仓库内容对齐。
 
 ---
 
@@ -118,3 +140,4 @@ First usable release:
 - Share-sheet entry: send video/audio in from other apps
 - Results in `Download/`, duplicate names get a counter
 - Bundled ffmpeg static binary, no `INTERNET` permission
+

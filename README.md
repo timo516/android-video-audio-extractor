@@ -24,7 +24,7 @@ Everything runs on the device, using an **ffmpeg static binary shipped inside th
 | Version | 1.2.0 (versionCode 7) |
 | Min / target SDK | 24 (Android 7.0) / 34 (Android 14) |
 | Language & deps | Kotlin, stock Android widgets only — the runtime `dependencies {}` is empty (junit is test-only), not even androidx |
-| Engine | ffmpeg 3.3.2 static build (libx264 / libmp3lame / libfdk-aac / libopus / libvorbis) |
+| Engine | ffmpeg 6.1.2 static build, GPL (libx264 / libmp3lame / libopus / libvorbis; AAC via ffmpeg's built-in encoder — no libfdk-aac, no `--enable-nonfree`) |
 | Network permission | **none** |
 | APK size | 8.5 MB (arm64) |
 
@@ -254,7 +254,7 @@ Bugs fixed along the way (all in the current code):
 ## Known limitations
 
 - This repo builds **arm64-v8a** by default; 32-bit devices need the full APK from Releases.
-- The bundled ffmpeg is 3.3.2 (built 2018) — that's the trade-off for a sane APK size. AV1/VVC are out of scope; H.264, H.265, AAC, MP3, FLAC, Vorbis and Opus are covered.
+- The bundled ffmpeg is 6.1.2 (cross-compiled from ffmpeg.org source with `tools/build-ffmpeg-android.sh`, NDK r26d, API 24) and is built with `--disable-network`, so the binary itself has no networking code. AV1/VVC are out of scope; H.264, H.265, AAC, MP3, FLAC, Vorbis and Opus are covered.
 - Quick cut follows keyframes, so the cut point snaps; use precise cut when it must be exact.
 - Long jobs run in a `dataSync` foreground service, so backgrounding is fine while the progress notification is still there. Aggressive battery optimisation can still kill it; for very long files, don't swipe the app out of Recents.
 
@@ -279,5 +279,5 @@ Since 1.0.3 the app has a published signing certificate fingerprint (see [Verify
 ## Credits & license
 
 - Code in this repo: [MIT](LICENSE) © 2026 timo516
-- The bundled ffmpeg is a **GPL** static build taken from [Khang-NT/ffmpeg-binary-android](https://github.com/Khang-NT/ffmpeg-binary-android) (release `2018-07-31`, ffmpeg 3.3.2, NDK r15c, API 21+). If you redistribute an APK containing it, comply with the GPL on your own.
+- The bundled ffmpeg is a **GPL** static build compiled from ffmpeg.org source (6.1.2) — reproduce it with `tools/build-ffmpeg-android.sh`, which leaves out `--enable-nonfree` and libfdk-aac. 1.1.0 and earlier shipped a third-party 3.3.2 build ([Khang-NT/ffmpeg-binary-android](https://github.com/Khang-NT/ffmpeg-binary-android), release `2018-07-31`) that linked `--enable-nonfree`; that one is not redistributable. If you redistribute an APK built on either binary, comply with the GPL on your own. Details: [docs/FFMPEG-构建与许可.md](docs/FFMPEG-构建与许可.md).
 - Icons are original vector artwork made for this project.

@@ -1,4 +1,4 @@
-# 声影工坊 · Android 视频提取音频 / 音频剪辑（离线，无需联网）
+# 声影工坊
 
 [English](README.md) | 中文说明
 
@@ -25,9 +25,9 @@
 | 最低系统 | Android 7.0（API 24） |
 | 目标系统 | Android 14（API 34） |
 | 语言 / 依赖 | Kotlin，纯系统控件；运行期 `dependencies {}` 为空（junit 只给单测用），连 androidx 都不用 |
-| 内置引擎 | ffmpeg 3.3.2 静态构建（libx264 / libmp3lame / libfdk-aac / libopus / libvorbis） |
+| 内置引擎 | ffmpeg 6.1.2 静态构建，GPL（libx264 / libmp3lame / libopus / libvorbis，AAC 用 ffmpeg 内置编码器；**不再**带 libfdk-aac 与 `--enable-nonfree`） |
 | 网络权限 | **无** |
-| 安装包 | arm64 版 8.5 MB（1.2.0 只发 arm64） |
+| 安装包 | arm64 版 8.5 MB（1.2.0）；1.1.0 另有 4 ABI 全量版 33.7 MB |
 
 ---
 
@@ -112,13 +112,13 @@ python3 -m mediakit.cli batch /sdcard/Movies -f m4a
 
 | 文件 | ABI | 大小 | 适合谁 |
 |---|---|---|---|
-| `shengying-gongfang-1.2.0-arm64.apk` | arm64-v8a | 8.5 MB | 近几年几乎所有手机，**优先选这个** |
-| `shengying-gongfang-1.1.0-arm64.apk` | arm64-v8a | 8.7 MB | 上一版，留作回滚 |
-| `shengying-gongfang-1.1.0-full.apk` | arm64-v8a / armeabi-v7a / x86 / x86_64 | 33.7 MB | 32 位老机型、模拟器（仅 1.1.0 有全量版，1.2.0 只出 arm64） |
+| `shengying-gongfang-1.2.0-arm64.apk` | arm64-v8a | 8.5 MB | 近几年几乎所有手机，**优先选这个**（1.2.0，修 8 类问题 + 换 ffmpeg 6.1.2） |
+| `shengying-gongfang-1.1.0-arm64.apk` | arm64-v8a | 8.7 MB | 1.1.0 旧版，保留供回滚 |
+| `shengying-gongfang-1.1.0-full.apk` | arm64-v8a / armeabi-v7a / x86 / x86_64 | 33.7 MB | 32 位老机型、模拟器、不确定架构时（仅 1.1.0） |
 
 安装时系统会提示「未知来源应用」，允许即可；未上架任何应用商店。
 
-> **签名说明**：1.0.3 起换成正式签名（RSA 4096，有效期至 2056 年），与 1.0.0～1.0.2 的 debug 签名**不兼容**。如果你装过旧版，需要先卸载再装 1.0.3，否则会报「应用未安装 / 签名不一致」。之后各版本都能直接覆盖升级，1.1.0、1.2.0 沿用同一张证书。
+> **签名说明**：1.0.3 起换成正式签名（RSA 4096，有效期至 2056 年），与 1.0.0～1.0.2 的 debug 签名**不兼容**。如果你装过旧版，需要先卸载再装 1.0.3，否则会报「应用未安装 / 签名不一致」。之后各版本都能直接覆盖升级，1.1.0 与 1.2.0 沿用同一张证书。
 
 ### 验证安装包
 
@@ -194,7 +194,7 @@ keytool -printcert -jarfile shengying-gongfang-1.2.0-arm64.apk
 │           │   ├── LongTask.kt            # 长任务提醒 + 保持亮屏
 │           │   └── WaveView.kt            # 波形绘制
 │           ├── res/                       # 主题（含深色）、自适应图标
-│           └── jniLibs/arm64-v8a/libffmpeg.so   # 内置 ffmpeg（17 MB，别删别改名）
+│           └── jniLibs/arm64-v8a/libffmpeg.so   # 内置 ffmpeg（16 MB，别删别改名）
 ├── tools/
 │   ├── make-fixtures.sh         # 生成回归样本（本机需要 ffmpeg）
 │   └── smoke.sh                 # 13 项命令行冒烟测试（含 3 项负向对照）
@@ -220,7 +220,7 @@ gradle assembleRelease            # 需要 JDK 17 + Gradle 8.7 + SDK 34
 gradle testDebugUnitTest          # JVM 单测：时间解析 / 参数拼装 / 保留段合并
 ```
 
-> 仓库里只带了 **arm64-v8a** 的 `libffmpeg.so`（17 MB，为了不让 clone 变得很痛苦）。想打全量四 ABI 包，按 [android/JNILIBS.zh-CN.md](android/JNILIBS.zh-CN.md) 补齐其余三份，再 `gradle assembleRelease -Pabi=arm64-v8a,armeabi-v7a,x86,x86_64`。
+> 仓库里只带了 **arm64-v8a** 的 `libffmpeg.so`（16 MB，为了不让 clone 变得很痛苦）。想打全量四 ABI 包，按 [android/JNILIBS.zh-CN.md](android/JNILIBS.zh-CN.md) 补齐其余三份，再 `gradle assembleRelease -Pabi=arm64-v8a,armeabi-v7a,x86,x86_64`。
 
 签名的密码**不在仓库里**。要用自己的签名，复制 `android/keystore.properties.example` 为 `android/keystore.properties` 填好；没有这个文件时会出 unsigned 包，照样能编过。
 
@@ -256,8 +256,8 @@ gradle testDebugUnitTest          # JVM 单测：时间解析 / 参数拼装 / �
 
 ## 已知限制
 
-- 本仓库默认只打 **arm64-v8a**；32 位设备请用 Release 里的 full 包（`armeabi-v7a` 也在里面）。
-- 内置 ffmpeg 是 3.3.2（2018 年构建），换来的是体积可控。AV1、VVC 这类新编码不在支持范围内；主流 H.264 / H.265 / AAC / MP3 / FLAC / Vorbis / Opus 都有。
+- 本仓库默认只打 **arm64-v8a**（1.2.0 也只发 arm64）；32 位设备请用 Releases 里 1.1.0 的 full 包（`armeabi-v7a` 在那一版里）。
+- 内置 ffmpeg 是 6.1.2（用 `tools/build-ffmpeg-android.sh` 自行交叉编译），换来的是体积可控。AV1、VVC 这类新编码不在支持范围内；主流 H.264 / H.265 / AAC / MP3 / FLAC / Vorbis / Opus 都有。
 - 快速剪依赖关键帧，切口会吸附；要严格对时就选精确剪。
 - 长任务跑在 `dataSync` 前台 Service 里：切到后台只要通知栏还挂着进度通知，就不容易被系统回收；但电池优化太激进的机型仍可能动手，超长素材建议别手动划掉 App。
 
@@ -282,5 +282,5 @@ gradle testDebugUnitTest          # JVM 单测：时间解析 / 参数拼装 / �
 ## 鸣谢与许可
 
 - 本仓库代码：[MIT](LICENSE) © 2026 timo516
-- 内置 ffmpeg 为 **GPL** 授权的静态构建，二进制取自 [Khang-NT/ffmpeg-binary-android](https://github.com/Khang-NT/ffmpeg-binary-android)（release `2018-07-31`，ffmpeg 3.3.2，NDK r15c 构建，API 21+）。若你要再分发打包了该二进制的 APK，请自行遵守 GPL 的相关要求。
+- 内置 ffmpeg 为 **GPL** 授权的静态构建：1.2.0 起改为用 `tools/build-ffmpeg-android.sh` 按 **FFmpeg 6.1.2 GPL** 自行编译（libx264 / libmp3lame / opus / vorbis，AAC 用内置编码器，无 `--enable-nonfree`、无 libfdk-aac）。1.1.0 及更早版本内置的是 [Khang-NT/ffmpeg-binary-android](https://github.com/Khang-NT/ffmpeg-binary-android) 的 2018-07-31 版（ffmpeg 3.3.2 + nonfree，**不可再分发**）。许可细节与再分发要求见 [docs/FFMPEG-构建与许可.md](docs/FFMPEG-构建与许可.md)。
 - 图标为项目自制矢量图。

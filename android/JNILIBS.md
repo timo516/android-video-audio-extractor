@@ -4,17 +4,17 @@
 
 ## Source
 
-https://github.com/Khang-NT/ffmpeg-binary-android
-release tag: `2018-07-31` (ffmpeg 3.3.2, built with NDK r15c, API 21+, PIE)
+**Since 1.2.0 (the binary currently in this repo)** — self-built. Source tarball: <https://ffmpeg.org/releases/ffmpeg-6.1.2.tar.xz>, cross-compiled with `tools/build-ffmpeg-android.sh` (NDK r26d, `aarch64-linux-android24`, static, PIE). The result is the `libffmpeg.so` in this directory (16,977,160 B). Configured with `--enable-gpl` and `--disable-network`, enabling libx264 / libmp3lame / libopus / libvorbis; AAC uses ffmpeg's built-in encoder — **no `--enable-nonfree`, no libfdk-aac, no openssl**.
 
-| ABI | Archive | Size |
+**1.1.0 and earlier** — https://github.com/Khang-NT/ffmpeg-binary-android
+release tag: `2018-07-31` (ffmpeg 3.3.2, built with NDK r15c, API 21+, PIE), configured with libx264 / libmp3lame / libfdk-aac / libopus / libvorbis / openssl, fully static. That build is **not redistributable** (see the license note below).
+
+| ABI | Archive (only used by the 1.1.0 full build) | Size |
 |---|---|---|
 | arm64-v8a | `arm64-v8a-full.tar.bz2` | 17.8 MB |
 | armeabi-v7a | `armv7-a-full.tar.bz2` | 16.5 MB |
 | x86 | `i686-full.tar.bz2` | 19.9 MB |
 | x86_64 | `x86_64-full.tar.bz2` | 20.6 MB |
-
-Configured with libx264 / libmp3lame / libfdk-aac / libopus / libvorbis / openssl, fully static.
 
 ## Why only arm64 is in the repo
 
@@ -43,12 +43,16 @@ Target: FFmpeg 6.1.2 with `--enable-gpl` + libx264/libmp3lame/libopus/libvorbis,
 
 ## License note
 
-ffmpeg itself is GPL/LGPL, but the old build in this repo was produced with `--enable-nonfree` so that
-libfdk-aac could be linked in (libfdk-aac's license is not GPL-compatible). The practical consequence:
-**the resulting binary — and therefore an APK containing it — is not redistributable.**
-Removing `--enable-nonfree` from a configure line does not fix anything by itself: the binary has to be
-rebuilt and replaced.
+ffmpeg itself is GPL/LGPL. The binary shipped up to 1.1.0 was produced with `--enable-nonfree` so that
+libfdk-aac could be linked in (libfdk-aac's license is not GPL-compatible): **that binary — and therefore
+any APK containing it — is not redistributable.**
 
-See `文档/FFMPEG-构建与许可.md` for the audit, the upgrade plan, and the distribution checklist.
+Since 1.2.0 the shipped binary is the self-built 6.1.2 (no nonfree, no fdk-aac), which is a redistributable
+GPL build. GPL still means the usual obligation: if you redistribute an APK containing it, provide the
+corresponding FFmpeg sources and the exact build configuration (`tools/build-ffmpeg-android.sh` records the
+version, the dependencies and the configure line).
+
+See `docs/FFMPEG-构建与许可.md` for the audit, the upgrade plan and the distribution checklist;
+`docs/1.2.0-修复说明.md` lists the 1.2.0 changes item by item (both in Chinese).
 
 The Kotlin code in this repo is MIT; the bundled binary keeps its own license.

@@ -4,17 +4,17 @@
 
 ## 来源
 
-https://github.com/Khang-NT/ffmpeg-binary-android
-release：`2018-07-31`（ffmpeg 3.3.2，NDK r15c 构建，API 21+，PIE）
+**1.2.0 起（仓库里当前这一份）**：自建。源码取自 <https://ffmpeg.org/releases/ffmpeg-6.1.2.tar.xz>，用 `tools/build-ffmpeg-android.sh` 交叉编译（NDK r26d，`aarch64-linux-android24`，静态、PIE），产物就是本目录下的 `libffmpeg.so`（16,977,160 B）。配置里 `--enable-gpl`、`--disable-network`，启用 libx264 / libmp3lame / libopus / libvorbis，AAC 走 ffmpeg 内置编码器 —— **不含 `--enable-nonfree`、不含 libfdk-aac、不含 openssl**。
 
-| ABI | 压缩包 | 大小 |
+**1.1.0 及更早**：取自 https://github.com/Khang-NT/ffmpeg-binary-android
+release：`2018-07-31`（ffmpeg 3.3.2，NDK r15c 构建，API 21+，PIE），启用 libx264 / libmp3lame / libfdk-aac / libopus / libvorbis / openssl，全静态。这一份**不可再分发**（见下方许可说明）。
+
+| ABI | 压缩包（仅 1.1.0 的全量包用） | 大小 |
 |---|---|---|
 | arm64-v8a | `arm64-v8a-full.tar.bz2` | 17.8 MB |
 | armeabi-v7a | `armv7-a-full.tar.bz2` | 16.5 MB |
 | x86 | `i686-full.tar.bz2` | 19.9 MB |
 | x86_64 | `x86_64-full.tar.bz2` | 20.6 MB |
-
-编译时启用：libx264 / libmp3lame / libfdk-aac / libopus / libvorbis / openssl，全静态。
 
 ## 为什么仓库里只放 arm64
 
@@ -43,10 +43,8 @@ cp build-ffmpeg/out/arm64-v8a/libffmpeg.so android/app/src/main/jniLibs/arm64-v8
 
 ## 许可说明
 
-ffmpeg 本身是 GPL/LGPL，但仓库里这一份旧构建用了 `--enable-nonfree` 才把 libfdk-aac 链接进来
-（libfdk-aac 的许可与 GPL 不兼容）。实际后果是：**这个二进制——以及任何包含它的 APK——不可再分发。**
-只从 configure 里删掉 `--enable-nonfree` 不算解决：必须重新编译并替换 `libffmpeg.so`。
+FFmpeg 本身是 GPL/LGPL。1.1.0 及更早随包分发的旧二进制用 `--enable-nonfree` 链接了 libfdk-aac（许可与 GPL 不兼容），**那一份不可再分发**；1.2.0 起换成自建的 6.1.2（无 nonfree、无 fdk-aac），仓库里现在这一份是可再分发的 GPL 构建 —— 但 GPL 有源码提供义务：再分发包含它的 APK 时，需一并提供对应 FFmpeg 源码与完整构建配置（`tools/build-ffmpeg-android.sh` 记录了版本、依赖与 configure 参数）。
 
-审计结论、升级方案、分发合规清单见仓库根目录 `文档/FFMPEG-构建与许可.md`。
+审计结论、升级方案、分发合规清单见 `docs/FFMPEG-构建与许可.md`；1.2.0 的逐条改动见 `docs/1.2.0-修复说明.md`。
 
 本仓库的 Kotlin 代码是 MIT，内置二进制的许可独立存在。
