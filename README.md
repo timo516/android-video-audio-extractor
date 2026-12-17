@@ -92,16 +92,18 @@ See [`web/README.md`](web/README.md) for usage and [`web/DISCLAIMER.md`](web/DIS
 
 ## Screenshots
 
-**Audio editor (dark)**
+**Home - Audio editor (dark)**
 
 <p align="center">
+  <img src="docs/screenshots/home-dark.png" width="300" alt="Home - dark theme">
   <img src="docs/screenshots/editor-dark.png" width="300" alt="Audio editor - dark theme">
 </p>
 
-**Promo poster**
+**Promo posters**
 
 <p align="center">
-  <img src="docs/screenshots/promo-editor.png" width="460" alt="ShengYing GongFang 1.5.0 promo poster">
+  <img src="docs/screenshots/promo-home.png" width="420" alt="ShengYing GongFang 1.5.0 promo poster - home">
+  <img src="docs/screenshots/promo-editor.png" width="420" alt="ShengYing GongFang 1.5.0 promo poster - editor">
 </p>
 
 ## Notes on the source

@@ -92,16 +92,18 @@ python -m unittest discover -s tests -v
 
 ## 截图
 
-**音频剪辑器（深色）**
+**主界面 · 音频剪辑器（深色）**
 
 <p align="center">
+  <img src="docs/screenshots/home-dark.png" width="300" alt="主界面 · 深色模式">
   <img src="docs/screenshots/editor-dark.png" width="300" alt="音频剪辑器 · 深色模式">
 </p>
 
 **宣传图**
 
 <p align="center">
-  <img src="docs/screenshots/promo-editor.png" width="460" alt="声影工坊 1.5.0 宣传图">
+  <img src="docs/screenshots/promo-home.png" width="420" alt="声影工坊 1.5.0 宣传图 · 主界面">
+  <img src="docs/screenshots/promo-editor.png" width="420" alt="声影工坊 1.5.0 宣传图 · 音频剪辑器">
 </p>
 
 ## 源码说明（重要）
