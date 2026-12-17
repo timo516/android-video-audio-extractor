@@ -1,0 +1,84 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 签名信息外置到 keystore.properties，别把密码写死在仓库里
+def ksProps = new Properties()
+def ksPropsFile = rootProject.file('keystore.properties')
+if (ksPropsFile.exists()) {
+    ksPropsFile.withInputStream { ksProps.load(it) }
+}
+
+android {
+    namespace 'com.mediakit.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.mediakit.app"
+        minSdk 24
+        targetSdk 34
+        versionCode 8
+        versionName "1.5.0"
+
+        // ABI 可配置：默认只打 arm64-v8a（仓库里只带这一份 libffmpeg.so）。
+        // 想打全量包，把四份 libffmpeg.so 都放进 jniLibs，再用
+        //   gradle assembleRelease -Pabi=arm64-v8a,armeabi-v7a,x86,x86_64
+        def abiArg = (project.findProperty('abi') ?: 'arm64-v8a').toString()
+        ndk {
+            abiFilters(*abiArg.split(',').collect { it.trim() }.findAll { !it.isEmpty() })
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (ksPropsFile.exists()) {
+                storeFile rootProject.file(ksProps.getProperty('storeFile'))
+                storePassword ksProps.getProperty('storePassword')
+                keyAlias ksProps.getProperty('keyAlias')
+                keyPassword ksProps.getProperty('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // 没有 keystore.properties 时跳过签名，出 unsigned 包也能编过
+            if (ksPropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            // 调试包也用同一把正式签名（如果有），避免真机上「签名不一致，无法覆盖安装」
+            if (ksPropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // jniLibs 里的 libffmpeg.so 要能被解压成真实文件才能执行
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    lint {
+        // 别再关掉：String.format 不带 Locale 这类问题正是它抓的
+        abortOnError true
+        checkReleaseBuilds true
+    }
+}
+
+dependencies {
+    // 1.5.0 的源码是从 APK 反编译得到的 Java，仍会调用 Kotlin 运行库
+    // （Function0/Function1、Intrinsics、集合工具等），因此显式依赖 kotlin-stdlib。
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'
+    // 测试期依赖：不参与打包，APK 里不会多一行。
+    testImplementation 'junit:junit:4.13.2'
+}

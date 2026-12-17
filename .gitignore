@@ -1,0 +1,43 @@
+# 构建产物（release/ 下的 APK 例外，见文末）
+*.aab
+*.ap_
+build/
+.gradle/
+captures/
+.cxx/
+
+# 本地环境
+android/local.properties
+android/.gradle/
+android/keystore.properties
+sdk.dir
+local.properties
+
+# 签名材料：绝对不要提交
+*.jks
+*.keystore
+keystore.properties
+keystore/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+output/
+
+# 测试素材（tools/make-fixtures.sh 生成）
+tools/fixtures/
+
+# FFmpeg 官方源码不入库；构建脚本会自行下载
+ffmpeg/ffmpeg-*/
+
+# release/ 下的已签名 APK 需要入库，单独放行
+!release/*.apk

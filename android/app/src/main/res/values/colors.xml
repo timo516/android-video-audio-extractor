@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#ffb8422a</color>
+    <color name="accent_soft">#fff4e2db</color>
+    <color name="app_bg">#fff7f4ec</color>
+    <color name="danger">#ffa32a22</color>
+    <color name="ic_launcher_background">#ff171512</color>
+    <color name="ic_launcher_bg_dark">#ff171512</color>
+    <color name="ic_launcher_bg_light">#fff7f4ec</color>
+    <color name="ink">#ff171512</color>
+    <color name="ink2">#ff5c564a</color>
+    <color name="ink3">#ff6f6a5e</color>
+    <color name="line">#ffddd7c9</color>
+    <color name="line2">#ffc9c2b1</color>
+    <color name="ok">#ff2f6b4f</color>
+    <color name="ok_soft">#ffe3efe7</color>
+    <color name="on_accent">#fffffaf4</color>
+    <color name="paper">#fff7f4ec</color>
+    <color name="surface">#fffffdf8</color>
+    <color name="surface2">#fff1ece0</color>
+    <color name="surface3">#ffe8e2d4</color>
+    <color name="text_body">#ff5c564a</color>
+    <color name="text_hint">#ff6f6a5e</color>
+    <color name="text_primary">#ff171512</color>
+    <color name="text_secondary">#ff6f6a5e</color>
+    <color name="wave_bg">#fffbefe6</color>
+    <color name="wave_del">#40a32a22</color>
+    <color name="wave_grip">#fffffaf4</color>
+    <color name="wave_handle">#ffb8422a</color>
+    <color name="wave_line">#ffd9a18f</color>
+    <color name="wave_playhead">#ff171512</color>
+    <color name="wave_sel">#ffb8422a</color>
+    <color name="wave_sel_fill">#26b8422a</color>
+</resources>
