@@ -40,6 +40,7 @@ Extract the audio track from a video (lossless m4a stream copy / mp3 / flac / wa
 ├── release/                 Signed 1.5.0 APK + build & verification report
 ├── web/                     Web-version notes & disclaimer (single-file HTML is a Release asset only)
 ├── docs/                    CHANGELOG, 1.5.0 source notes, change notes, FFmpeg build & license, SECURITY, 2.0 plan
+│   └── screenshots/         UI screenshots & promo poster
 └── .github/workflows/ci.yml Android build/unit test/lint + Python unit test & ffmpeg regression
 ```
 
@@ -88,6 +89,20 @@ The web version is a standalone single-file HTML (CSS / JS / ffmpeg.wasm 0.12.10
 - [`shengying-gongfang-web-2.0.html`](https://github.com/timo516/android-video-audio-extractor/releases/download/v1.5.0/shengying-gongfang-web-2.0.html)
 
 See [`web/README.md`](web/README.md) for usage and [`web/DISCLAIMER.md`](web/DISCLAIMER.md) for the terms.
+
+## Screenshots
+
+**Audio editor (dark)**
+
+<p align="center">
+  <img src="docs/screenshots/editor-dark.png" width="300" alt="Audio editor - dark theme">
+</p>
+
+**Promo poster**
+
+<p align="center">
+  <img src="docs/screenshots/promo-editor.png" width="460" alt="ShengYing GongFang 1.5.0 promo poster">
+</p>
 
 ## Notes on the source
 

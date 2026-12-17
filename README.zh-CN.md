@@ -40,6 +40,7 @@
 ├── release/                 1.5.0 已签名 APK + 构建与检查报告
 ├── web/                     网页版说明与声明（单文件 HTML 不入库，只作 Release 附件）
 ├── docs/                    CHANGELOG、1.5.0 源码说明、本次修改说明、FFMPEG 构建与许可、SECURITY、2.0 改造计划等
+│   └── screenshots/         界面截图与宣传图
 └── .github/workflows/ci.yml Android 编译/单测/lint + Python 单测与 ffmpeg 参数回归
 ```
 
@@ -88,6 +89,20 @@ python -m unittest discover -s tests -v
 - [`shengying-gongfang-web-2.0.html`](https://github.com/timo516/android-video-audio-extractor/releases/download/v1.5.0/shengying-gongfang-web-2.0.html)
 
 用法见 [`web/README.md`](web/README.md)，使用条款见 [`web/DISCLAIMER.md`](web/DISCLAIMER.md)。
+
+## 截图
+
+**音频剪辑器（深色）**
+
+<p align="center">
+  <img src="docs/screenshots/editor-dark.png" width="300" alt="音频剪辑器 · 深色模式">
+</p>
+
+**宣传图**
+
+<p align="center">
+  <img src="docs/screenshots/promo-editor.png" width="460" alt="声影工坊 1.5.0 宣传图">
+</p>
 
 ## 源码说明（重要）
 
