@@ -283,24 +283,31 @@ public final class AudioEditorActivity extends BaseActivity {
         linearLayout6.addView(this.rulerEnd, new LinearLayout.LayoutParams(0, -2, 1.0f));
         linearLayout5.addView(linearLayout6, new LinearLayout.LayoutParams(-1, -2));
         linearLayout.addView(linearLayout5, matchWrap(10));
+        LinearLayout linearLayout7 = new LinearLayout(this);
+        linearLayout7.setOrientation(0);
+        linearLayout7.setGravity(16);
         TextView textView9 = new TextView(this);
         this.selView = textView9;
         textView9.setText("选区 —");
-        this.selView.setTextSize(13.0f);
-        this.selView.setTypeface(Typeface.MONOSPACE);
-        this.selView.setTextColor(accent());
-        linearLayout.addView(this.selView, matchWrap(10));
-        LinearLayout linearLayout7 = new LinearLayout(this);
-        linearLayout7.setOrientation(0);
-        Button actionButton = actionButton("▶ 播放", new AnonymousClass6(this));
-        this.playBtn = actionButton;
-        linearLayout7.addView(actionButton, btnLp(0, 4));
-        linearLayout7.addView(actionButton("试听选区", new AnonymousClass7(this)), btnLp(4, 4));
-        linearLayout7.addView(actionButton("■ 停止", new AnonymousClass8(this)), btnLp(4, 0));
-        linearLayout.addView(linearLayout7, matchWrap(8));
+        textView9.setTextSize(13.0f);
+        textView9.setTypeface(Typeface.MONOSPACE);
+        textView9.setTextColor(ink());
+        linearLayout7.addView(textView9, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        Button previewBtn = actionButton("▶ 试听选区", new AnonymousClass7(this));
+        LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(-2, dp(42));
+        previewLp.leftMargin = dp(4);
+        linearLayout7.addView(previewBtn, previewLp);
+        Button stopBtn = actionButton("■ 停止", new AnonymousClass8(this));
+        LinearLayout.LayoutParams stopLp = new LinearLayout.LayoutParams(-2, dp(42));
+        stopLp.leftMargin = dp(4);
+        linearLayout7.addView(stopBtn, stopLp);
+        linearLayout.addView(linearLayout7, matchWrap(10));
         LinearLayout linearLayout8 = new LinearLayout(this);
         linearLayout8.setOrientation(0);
-        linearLayout8.addView(actionButton("起点=播放头", new AnonymousClass9(this)), btnLp(0, 4));
+        Button actionButton = actionButton("▶ 播放", new AnonymousClass6(this));
+        this.playBtn = actionButton;
+        linearLayout8.addView(actionButton, btnLp(0, 4));
+        linearLayout8.addView(actionButton("起点=播放头", new AnonymousClass9(this)), btnLp(4, 4));
         linearLayout8.addView(actionButton("终点=播放头", new AnonymousClass10(this)), btnLp(4, 0));
         linearLayout.addView(linearLayout8, matchWrap(6));
         linearLayout.addView(hint("拖手柄改边界；按选区中间可整体挪；按选区外移动播放头。"));
@@ -904,9 +911,9 @@ public final class AudioEditorActivity extends BaseActivity {
         textView.setText(name);
         TextView textView3 = this$0.rulerStart;
         if (textView3 != null) {
-            textView3.setText(Fmt.INSTANCE.clock(0L));
-            this$0.rulerMid.setText(Fmt.INSTANCE.clock(this$0.durationMs / 2));
-            this$0.rulerEnd.setText(Fmt.INSTANCE.clock(this$0.durationMs));
+            textView3.setText(Fmt.INSTANCE.clockShort(0L));
+            this$0.rulerMid.setText(Fmt.INSTANCE.clock3(this$0.durationMs / 2));
+            this$0.rulerEnd.setText(Fmt.INSTANCE.clock3(this$0.durationMs));
         }
         this$0.preparePlayer();
     }
@@ -1499,7 +1506,12 @@ public final class AudioEditorActivity extends BaseActivity {
         } else {
             textView = textView2;
         }
-        textView.setText("选区  " + Fmt.INSTANCE.clock(selStartMs) + " → " + Fmt.INSTANCE.clock(selEndMs) + "\u3000共 " + Fmt.INSTANCE.dur(selEndMs - selStartMs));
+        if (this.durationMs <= 0) {
+            textView.setText("选区 —");
+            return;
+        }
+        String endText = selEndMs >= this.durationMs ? "末尾" : Fmt.INSTANCE.clock3(selEndMs);
+        textView.setText(Fmt.INSTANCE.clock3(selStartMs) + " - " + endText);
     }
 
     /* renamed from: com.mediakit.app.AudioEditorActivity$1, reason: invalid class name */

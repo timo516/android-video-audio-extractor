@@ -51,7 +51,7 @@ Extract the audio track from a video (lossless m4a stream copy / mp3 / flac / wa
 1. Download [`release/声影工坊-1.5.0-release.apk`](release/声影工坊-1.5.0-release.apk) (or grab it from the Releases page).
 2. Install on an Android 7.0+ arm64 phone.
 3. Checksums (same as `release/构建与检查报告.md`):
-   - SHA-256: `eff9756fb6dbbd9ba6912bd2ecd24a0833359b7227a7747e6c52f8a0a1a58f3c5`
+   - SHA-256: `1b15512f2675b0a5e58797015ce3958eee7c51540b4fdb2b9ab992d8ccfae3f9`
    - Signing certificate SHA-256: `ef4ca47706017abe4a192c11527b0c7d6cb9a2b8d670a1876667d26413ed399e` (RSA 4096, same release key as earlier releases, so it upgrades in place)
 
 ---

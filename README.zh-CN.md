@@ -51,7 +51,7 @@
 1. 下载 [`release/声影工坊-1.5.0-release.apk`](release/声影工坊-1.5.0-release.apk)（或到 Releases 页面获取）。
 2. 安装到 Android 7.0+ 的 arm64 手机。
 3. 校验信息（与 `release/构建与检查报告.md` 一致）：
-   - SHA-256：`eff9756fb6dbbd9ba6912bd2ecd24a0833359b7227a7747e6c52f8a0a1a58f3c5`
+   - SHA-256：`1b15512f2675b0a5e58797015ce3958eee7c51540b4fdb2b9ab992d8ccfae3f9`
    - 证书 SHA-256：`ef4ca47706017abe4a192c11527b0c7d6cb9a2b8d670a1876667d26413ed399e`（RSA 4096，沿用既有正式签名密钥，可直接覆盖升级）
 
 ---

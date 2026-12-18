@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
@@ -206,26 +207,17 @@ public final class WaveView extends View {
             canvas.drawRoundRect(rectF, f4, f4, this.bgPaint);
             if (j > 0) {
                 if (this.peaks.length != 0) {
-                    float f5 = height / 2.0f;
-                    float f6 = this.d;
-                    float f7 = f5 - (4.0f * f6);
-                    float f8 = f6 * 2.0f;
-                    for (float f9 = f; f9 < f2; f9 += f8) {
-                        float f10 = (f9 - f) / f3;
-                        float max = Math.max(this.d * 1.0f, RangesKt.coerceIn(this.peaks[RangesKt.coerceIn((int) (this.peaks.length * f10), 0, this.peaks.length - 1)], 0.0f, 1.0f) * f7);
-                        long j2 = (long) (j * f10);
-                        float f11 = f5 - max;
-                        float f12 = f5 + max;
-                        long j3 = this.selStartMs;
-                        if ((j2 > j3 ? (char) 1 : j2 == j3 ? (char) 0 : (char) 65535) >= 0) {
-                            long j4 = this.selEndMs;
-                            if ((j2 <= j4 ? j2 == j4 ? (char) 0 : (char) 65535 : (char) 1) <= 0) {
-                                paint = this.waveSelPaint;
-                                canvas.drawLine(f9, f11, f9, f12, paint);
-                            }
-                        }
-                        paint = this.wavePaint;
-                        canvas.drawLine(f9, f11, f9, f12, paint);
+                    float cy = height / 2.0f;
+                    float maxH = cy - (4.0f * this.d);
+                    Path wavePath = buildWavePath(f, f2, cy, maxH);
+                    canvas.drawPath(wavePath, this.wavePaint);
+                    if (this.selEndMs > this.selStartMs) {
+                        float selL = f + (f3 * (this.selStartMs / (float) j));
+                        float selR = f + (f3 * (this.selEndMs / (float) j));
+                        canvas.save();
+                        canvas.clipRect(selL, 0.0f, selR, height);
+                        canvas.drawPath(wavePath, this.waveSelPaint);
+                        canvas.restore();
                     }
                 } else {
                     float f13 = height / 2.0f;
@@ -250,6 +242,25 @@ public final class WaveView extends View {
                 canvas.drawLine(f19, 0.0f, f19, height, this.playPaint);
             }
         }
+    }
+
+    private final Path buildWavePath(float left, float right, float cy, float maxH) {
+        Path path = new Path();
+        int n = Math.max(2, this.peaks.length);
+        float step = (right - left) / n;
+        path.moveTo(left, cy);
+        for (int i = 0; i <= n; i++) {
+            int idx = RangesKt.coerceIn((int) (this.peaks.length * (i / (float) n)), 0, this.peaks.length - 1);
+            float amp = Math.max(this.d * 1.0f, RangesKt.coerceIn(this.peaks[idx], 0.0f, 1.0f) * maxH);
+            path.lineTo(left + (step * i), cy - amp);
+        }
+        for (int i = n; i >= 0; i--) {
+            int idx = RangesKt.coerceIn((int) (this.peaks.length * (i / (float) n)), 0, this.peaks.length - 1);
+            float amp = Math.max(this.d * 1.0f, RangesKt.coerceIn(this.peaks[idx], 0.0f, 1.0f) * maxH);
+            path.lineTo(left + (step * i), cy + amp);
+        }
+        path.close();
+        return path;
     }
 
     private final void drawHandle(Canvas canvas, float x, float h) {

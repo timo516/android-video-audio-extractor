@@ -62,6 +62,20 @@ public final class Fmt {
         return sec(ms / 1000.0d);
     }
 
+    public final String clock3(long ms) {
+        long v = RangesKt.coerceAtLeast(ms, 0L);
+        String format = String.format(Locale.US, "%d:%02d.%03d", Arrays.copyOf(new Object[]{Long.valueOf(v / 60000), Long.valueOf((v / 1000) % 60), Long.valueOf(v % 1000)}, 3));
+        Intrinsics.checkNotNullExpressionValue(format, "format(...)");
+        return format;
+    }
+
+    public final String clockShort(long ms) {
+        long v = RangesKt.coerceAtLeast(ms, 0L);
+        String format = String.format(Locale.US, "%d:%02d", Arrays.copyOf(new Object[]{Long.valueOf(v / 60000), Long.valueOf((v / 1000) % 60)}, 2));
+        Intrinsics.checkNotNullExpressionValue(format, "format(...)");
+        return format;
+    }
+
     public final String clock(long ms) {
         long coerceAtLeast = RangesKt.coerceAtLeast(ms, 0L);
         long j = coerceAtLeast / 1000;
