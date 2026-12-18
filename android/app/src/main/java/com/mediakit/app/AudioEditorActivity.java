@@ -360,6 +360,73 @@ public final class AudioEditorActivity extends BaseActivity {
         return scrollView;
     }
 
+    public final void clearFile() {
+        if (this.busy) {
+            toast("正在处理，稍等");
+            return;
+        }
+        releasePlayer();
+        this.handler.removeCallbacks(this.ticker);
+        this.previewing = false;
+        this.previewStartMs = 0L;
+        this.previewEndMs = 0L;
+        this.srcFile = null;
+        this.durationMs = 0L;
+        this.deleted.clear();
+        this.history.clear();
+        this.lastPlayLabel = "";
+        try {
+            Storage.INSTANCE.clearWorkDir(this);
+        } catch (Throwable unused) {
+        }
+        if (this.wave != null) {
+            this.wave.setPeaks(new float[0]);
+            this.wave.setDurationMs(0L);
+            this.wave.setSelStartMs(0L);
+            this.wave.setSelEndMs(0L);
+            this.wave.setPlayheadMs(0L);
+            this.wave.setDeleted(new ArrayList<LongRange>());
+        }
+        if (this.titleView != null) {
+            this.titleView.setText("还没导入文件");
+        }
+        if (this.infoView != null) {
+            this.infoView.setText("还没导入文件");
+        }
+        if (this.selView != null) {
+            this.selView.setText("选区 —");
+        }
+        if (this.delView != null) {
+            this.delView.setText("没有标记删除的片段");
+        }
+        if (this.rulerStart != null) {
+            this.rulerStart.setText("0:00");
+        }
+        if (this.rulerMid != null) {
+            this.rulerMid.setText("—");
+        }
+        if (this.rulerEnd != null) {
+            this.rulerEnd.setText("0:00");
+        }
+        if (this.playBtn != null) {
+            this.playBtn.setText("▶ 播放");
+        }
+        if (this.statusView != null) {
+            this.statusView.setText("先导入一段音频（或视频，会自动抽音轨）");
+        }
+        if (this.fileStateView != null) {
+            this.fileStateView.setText("未选择");
+        }
+        if (this.fileCard != null) {
+            this.fileCard.setVisibility(8);
+        }
+        if (this.dropzone != null) {
+            this.dropzone.setVisibility(0);
+        }
+        showProgress(false);
+        setActionsEnabled(true);
+    }
+
     private final void clearWorkFiles(File work) {
         try {
             File[] listFiles = work.listFiles();
@@ -1506,15 +1573,7 @@ public final class AudioEditorActivity extends BaseActivity {
 
         @Override // android.view.View.OnClickListener
         public void onClick(View view) {
-            if (this.val$self.fileCard != null) {
-                this.val$self.fileCard.setVisibility(8);
-            }
-            if (this.val$self.dropzone != null) {
-                this.val$self.dropzone.setVisibility(0);
-            }
-            if (this.val$self.fileStateView != null) {
-                this.val$self.fileStateView.setText("重新选择");
-            }
+            this.val$self.clearFile();
         }
     }
 
