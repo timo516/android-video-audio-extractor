@@ -702,7 +702,7 @@ public final class AudioEditorActivity extends BaseActivity {
             if (in == null) return TuplesKt.to(null, "读不到这个文件，可能权限没给");
             FileOutputStream out = new FileOutputStream(raw);
             try {
-                ByteStreamsKt.copyTo(in, out, 0);
+                ByteStreamsKt.copyTo(in, out, 8192);
             } finally {
                 try { out.close(); } catch (Throwable ignored) { }
             }

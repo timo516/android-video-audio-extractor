@@ -84,7 +84,7 @@ public final class Output {
                 try {
                     FileInputStream fileInputStream = new FileInputStream(src);
                     try {
-                        ByteStreamsKt.copyTo(fileInputStream, openOutputStream, 0);
+                        ByteStreamsKt.copyTo(fileInputStream, openOutputStream, 8192);
                         CloseableKt.closeFinally(fileInputStream, null);
                         CloseableKt.closeFinally(openOutputStream, null);
                         ContentValues contentValues2 = new ContentValues();
@@ -145,7 +145,7 @@ public final class Output {
         try {
             FileOutputStream fileOutputStream = new FileOutputStream(uniqueFile);
             try {
-                ByteStreamsKt.copyTo(fileInputStream, fileOutputStream, 0);
+                ByteStreamsKt.copyTo(fileInputStream, fileOutputStream, 8192);
                 CloseableKt.closeFinally(fileOutputStream, null);
                 CloseableKt.closeFinally(fileInputStream, null);
                 if (uniqueFile.length() == 0) {

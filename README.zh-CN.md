@@ -51,7 +51,7 @@
 1. 下载 [`release/声影工坊-1.5.0-release.apk`](release/声影工坊-1.5.0-release.apk)（或到 Releases 页面获取）。
 2. 安装到 Android 7.0+ 的 arm64 手机。
 3. 校验信息（与 `release/构建与检查报告.md` 一致）：
-   - SHA-256：`691e3c4e14bb939a2dc87b942383c7a52b290d1bf5bb1aa7a3a5b2f752e09fe4`
+   - SHA-256：`0114b267dceed0f97a71e2467979d9c9b73a4003e7fa4043def6e953dc93ca03`
    - 证书 SHA-256：`ef4ca47706017abe4a192c11527b0c7d6cb9a2b8d670a1876667d26413ed399e`（RSA 4096，沿用既有正式签名密钥，可直接覆盖升级）
 
 ---
@@ -121,6 +121,7 @@ python -m unittest discover -s tests -v
 ## 文档
 
 - [`docs/本次修改说明.md`](docs/本次修改说明.md) — 1.5.0 修改记录
+- [`docs/1.5.0-修复说明.md`](docs/1.5.0-修复说明.md) — 死循环 bug 根因与修复版验证（2026-12-18）
 - [`docs/1.5.0-源码说明.md`](docs/1.5.0-源码说明.md) — 1.5.0 源码来源与验证
 - [`release/构建与检查报告.md`](release/构建与检查报告.md) — 1.5.0 APK 构建与检查报告
 - [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — 版本变更记录
